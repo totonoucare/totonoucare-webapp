@@ -44,12 +44,11 @@ function Row({ label, value, action }) {
   );
 }
 
-function ToggleRow({ label, description, checked, disabled, onChange }) {
+function ToggleRow({ label, checked, disabled, onChange }) {
   return (
     <div className="flex items-center justify-between gap-4 border-b border-slate-100 px-5 py-4 last:border-b-0">
       <div className="min-w-0">
         <div className="text-[13px] font-black text-slate-900">{label}</div>
-        <div className="mt-1 text-[14px] font-bold leading-5 text-slate-500">{description}</div>
       </div>
       <button
         type="button"
@@ -342,8 +341,7 @@ export default function SettingsPage() {
 
       const next = {
         enabled: true,
-        night_enabled: notificationSettings?.night_enabled ?? true,
-        morning_enabled: notificationSettings?.morning_enabled ?? true,
+        night_enabled: true,
         min_score: notificationSettings?.min_score ?? DEFAULT_NOTIFICATION_MIN_SCORE,
       };
       const json = await authedFetch("/api/push/settings", {
@@ -351,7 +349,7 @@ export default function SettingsPage() {
         body: JSON.stringify(next),
       });
       setNotificationSettings(json.settings);
-      setNotificationMessage(`通知をオンにしました。${notificationThresholdLabel(notificationSettings?.min_score)}の日を、前日夜・当日朝にお知らせします。`);
+      setNotificationMessage(`通知をオンにしました。${notificationThresholdLabel(json.settings?.min_score)}の日の予報を、前日の夕方にお知らせします。`);
     } catch (e) {
       setNotificationMessage(e?.message || "通知をオンにできませんでした。");
     } finally {
@@ -367,7 +365,6 @@ export default function SettingsPage() {
     await saveNotificationSettings({
       enabled: false,
       night_enabled: notificationSettings?.night_enabled ?? true,
-      morning_enabled: notificationSettings?.morning_enabled ?? true,
       min_score: notificationSettings?.min_score ?? DEFAULT_NOTIFICATION_MIN_SCORE,
     });
   }
@@ -441,7 +438,7 @@ export default function SettingsPage() {
     }
   }
 
-  const notificationEnabled = Boolean(notificationSettings?.enabled);
+  const notificationEnabled = Boolean(notificationSettings?.enabled && notificationSettings?.night_enabled);
   const minScore = notificationSettings?.min_score ?? DEFAULT_NOTIFICATION_MIN_SCORE;
   const locationLabel = useMemo(() => {
     if (!location) return "未設定";
@@ -571,12 +568,12 @@ export default function SettingsPage() {
       </Module>
       </SettingsGroup>
 
-      <SettingsGroup title="通知" summary={notificationEnabled ? "通知オン" : "前日夜・当日朝のお知らせ"} >
+      <SettingsGroup title="通知" summary={notificationEnabled ? "通知オン" : "翌日の体調予報"} >
       <Module className="overflow-hidden bg-white ring-1 ring-[#D3E1D5] shadow-sm">
         <div className="px-5 py-4 border-b border-slate-100">
           <div className="text-[16px] font-black tracking-tight text-slate-900">通知設定</div>
           <div className="mt-1 text-[14px] font-bold leading-5 text-slate-500">
-            {notificationThresholdLabel(minScore)}の日を、前日夜・当日朝に短くお知らせします。
+            {notificationThresholdLabel(minScore)}の日の予報を、前日の夕方にお知らせします。
           </div>
           {!loading && !notificationsAvailable ? (
             <div className="mt-3 rounded-[16px] bg-[#FFF8EC] px-3.5 py-3 text-[12px] font-bold leading-5 text-[#A56C18] ring-1 ring-[#EED8B4]">通知設定を読み込めませんでした。少し待ってからお試しください。</div>
@@ -593,35 +590,10 @@ export default function SettingsPage() {
           </div>
         </div>
         <ToggleRow
-          label="通知を受け取る"
-          description={notificationEnabled ? `オン：${notificationThresholdLabel(minScore)}の日に通知します` : "オフ：通知は送信されません"}
+          label="翌日の予報通知を受け取る"
           checked={notificationEnabled}
           disabled={!user || savingNotifications || loading || !notificationsAvailable}
           onChange={handleToggleNotifications}
-        />
-        <ToggleRow
-          label="前日夜の通知"
-          description="明日に備えたい日の先回り通知"
-          checked={notificationSettings?.night_enabled ?? true}
-          disabled={!user || savingNotifications || !notificationEnabled || !notificationsAvailable}
-          onChange={(value) => saveNotificationSettings({
-            enabled: notificationEnabled,
-            night_enabled: value,
-            morning_enabled: notificationSettings?.morning_enabled ?? true,
-            min_score: minScore,
-          })}
-        />
-        <ToggleRow
-          label="当日朝の通知"
-          description="今日の注意点を朝に確認"
-          checked={notificationSettings?.morning_enabled ?? true}
-          disabled={!user || savingNotifications || !notificationEnabled || !notificationsAvailable}
-          onChange={(value) => saveNotificationSettings({
-            enabled: notificationEnabled,
-            night_enabled: notificationSettings?.night_enabled ?? true,
-            morning_enabled: value,
-            min_score: minScore,
-          })}
         />
         {notificationMessage ? (
           <div className="px-5 pb-4 text-[12px] font-black leading-5 text-[#2F7668]">

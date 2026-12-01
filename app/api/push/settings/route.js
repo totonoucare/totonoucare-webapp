@@ -24,11 +24,12 @@ export async function GET(req) {
     const settings = await getNotificationSettings({ userId: user.id });
     return jsonUtf8({
       ok: true,
-      settings: settings || {
+      settings: {
         enabled: false,
         night_enabled: true,
-        morning_enabled: true,
         min_score: DEFAULT_NOTIFICATION_MIN_SCORE,
+        ...settings,
+        morning_enabled: false,
       },
     });
   } catch (error) {
@@ -51,7 +52,6 @@ export async function POST(req) {
       userId: user.id,
       enabled: typeof body.enabled === "boolean" ? body.enabled : undefined,
       nightEnabled: typeof body.night_enabled === "boolean" ? body.night_enabled : undefined,
-      morningEnabled: typeof body.morning_enabled === "boolean" ? body.morning_enabled : undefined,
       minScore: body.min_score,
     });
 

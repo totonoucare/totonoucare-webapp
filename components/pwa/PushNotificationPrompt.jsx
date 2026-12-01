@@ -231,12 +231,11 @@ export default function PushNotificationPrompt() {
       await postSettings({
         enabled: true,
         night_enabled: true,
-        morning_enabled: true,
         min_score: DEFAULT_NOTIFICATION_MIN_SCORE,
       });
 
       setStatus("done");
-      setMessage(`通知をオンにしました。${notificationThresholdLabel()}の日にお知らせします。`);
+      setMessage(`通知をオンにしました。${notificationThresholdLabel()}の日の予報を、前日の夕方にお知らせします。`);
       setTimeout(() => setVisible(false), 2800);
     } catch (error) {
       setStatus("error");
@@ -256,7 +255,7 @@ export default function PushNotificationPrompt() {
           <div className="min-w-0 flex-1">
             <p className="text-sm font-black text-[#101827]">体調予報の通知を受け取る</p>
             <p className="mt-1 text-xs font-extrabold leading-relaxed text-[#536477]">
-              {notificationThresholdLabel()}の日に、前日夜と当日朝にお知らせします。
+              {notificationThresholdLabel()}の日の予報を、前日の夕方にお知らせします。
             </p>
             {message ? (
               <p className={`mt-2 text-xs font-black ${status === "error" ? "text-rose-600" : "text-[#2F7668]"}`}>
