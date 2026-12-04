@@ -53,13 +53,13 @@ test('decaf and hojicha do not claim zero or uniformly low caffeine',()=>{
  const tea=breakfast.item_details.find(d=>d.label==='緑茶');
  assert.ok(tea);assert.match(tea.how_to,/明日の朝/);assert.equal(tea.recordable,false);
 });
-test('saved stale drink cards are rebuilt for current symptom and selected forecast date',()=>{
+test('tomorrow drink cards are rebuilt from the selected forecast rather than a saved concern',()=>{
  const stale={tomorrow_food_context:{action_cards:[{key:'drink',items:['古い生姜湯'],item_details:[{label:'古い生姜湯',record_semantics:'drink_consumed',public_reason:'今日は冷えます。'}]}]}};
  const riskContext={summary:{main_trigger_exact:'heat'},constitution_context:{sub_labels:[],symptom_focus:'fatigue'},target:{signal:1}};
  const plan=ui.resolveDisplayedCarePlan({forecast:{target_date:'2026-09-22',signal:1},riskContext,storedCarePlan:stale,mode:'tomorrow',targetDate:'2026-09-22',symptomFocus:'sleep'});
  const card=plan.tomorrow_food_context.action_cards.find(c=>c.key==='drink');
  assert.ok(card&&card.items.length===2);assert.ok(!JSON.stringify(card).includes('古い'));
- for(const d of card.item_details){assert.equal(d.selection_basis.target_date,'2026-09-22');assert.equal(d.selection_basis.symptom_focus,'sleep');assert.equal(d.selection_basis.trigger_key,'heat');assert.equal(d.recordable,false);assert.ok(!byName(d.label).caffeine);}
+ for(const d of card.item_details){assert.equal(d.selection_basis.target_date,'2026-09-22');assert.equal(d.selection_basis.symptom_focus,null);assert.equal(d.selection_basis.trigger_key,'heat');assert.equal(d.recordable,false);}
 });
 test('food reasons cover qi deficiency, stagnation, blood deficiency, dryness and policy without invented complaints',()=>{
  for(const subLabels of [['qi_deficiency'],['qi_stagnation'],['blood_deficiency'],['fluid_deficiency'],['blood_stasis'],['fluid_damp']])

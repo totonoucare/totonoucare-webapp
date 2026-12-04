@@ -55,9 +55,10 @@ test('food adoption records preserve their meaning through API cleaning, identit
  assert.equal(visible.label,`${item.meta.consumed_name}の提案`);assert.equal(visible.canonical_key,item.canonical_key);
 });
 
-test('care waits for a daily record and starts with food',()=>{
+test('today waits for a daily record while both dates start with food',()=>{
  assert.match(page,/\[careTab, setCareTab\] = useState\("eat"\)/);
- assert.match(page,/<DailyCheckInCard[\s\S]*?\{checkIn \? <>/);
+ assert.match(page,/if \(selectedIsToday && !checkIn\) return null;/);
+ assert.match(page,/\{selectedIsToday \? <DailyCheckInCard[\s\S]*?\{carePlan \? <>/);
  assert.match(page,/key: "eat", label: "食べる"[\s\S]*key: "loosen", label: "ほぐす"/); assert.doesNotMatch(page,/key: "live", label: "暮らす"/);
  assert.match(shop,/\[singleCategory, setSingleCategory\] = useState\("eat"\)/);
  assert.match(shop,/\[viewMode, setViewMode\] = useState\("single"\)/);

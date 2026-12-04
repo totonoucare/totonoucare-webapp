@@ -19,7 +19,7 @@ export default function DailyCareIntro({ groups, signal, tomorrow, trial, yester
       </h2>
       <div className={`grid grid-cols-[61px_minmax(0,1fr)] items-center gap-2 min-[390px]:grid-cols-[70px_minmax(0,1fr)] min-[390px]:gap-3 ${careReady ? "mt-1" : "mt-3.5"}`}>
         <div className="flex flex-col items-center">
-          <GuideBotAvatar signal={signal} mood={careReady ? "complete" : undefined}
+          <GuideBotAvatar signal={signal} mood={careReady && !tomorrow ? "complete" : undefined}
             className={careReady ? "h-[60px] w-[60px]" : "h-[71px] w-[71px] min-[390px]:h-[83px] min-[390px]:w-[83px]"} />
           <span className="text-[11px] font-bold leading-none text-[#315D50]">ミモル</span>
         </div>

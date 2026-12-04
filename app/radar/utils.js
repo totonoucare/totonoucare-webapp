@@ -2268,8 +2268,6 @@ export function buildTodayCarePlan({ forecast, riskContext, symptomFocus: explic
 export function resolveDisplayedCarePlan({
   completedCare = [],
   lifestyleScene = "general",
-  avoidLifestyleIds = [],
-  avoidLineCareIds = [],
   forecast,
   storedCarePlan = null,
   riskContext = null,
@@ -2280,12 +2278,12 @@ export function resolveDisplayedCarePlan({
 } = {}) {
   if (!forecast) return null;
   const displayMode = mode === "tomorrow" ? "tomorrow" : "today";
+  const isTomorrow = displayMode === "tomorrow";
   const currentContext = riskContext || getRiskContext({ forecast });
-  const dailyInputs = dailyCareInputs(checkIn);
-  const resolvedSymptomFocus = dailyInputs
-    ? dailyInputs.movement
-    : symptomFocus || currentContext?.constitution_context?.symptom_focus || null;
-  const completeRiskContext = dailyInputs ? {
+  const dailyInputs = isTomorrow ? null : dailyCareInputs(checkIn);
+  const resolvedSymptomFocus = isTomorrow ? null
+    : dailyInputs ? dailyInputs.movement : symptomFocus || currentContext?.constitution_context?.symptom_focus || null;
+  const completeRiskContext = isTomorrow || dailyInputs ? {
     ...currentContext,
     constitution_context: { ...currentContext?.constitution_context, symptom_focus: resolvedSymptomFocus },
   } : currentContext;
@@ -2298,15 +2296,14 @@ export function resolveDisplayedCarePlan({
       })
     : storedCarePlan;
 
-  if (dailyInputs && displayMode === "tomorrow") {
+  if (isTomorrow) {
     const [primary, secondary] = getForecastTriggerFactors(forecast);
     const constitution = completeRiskContext.constitution_context;
     baseCarePlan = {
       ...storedCarePlan,
+      night_note: "",
       night_tsubo_set: {
-        ...storedCarePlan?.night_tsubo_set,
-        title: "今夜の先回りに使えるツボ",
-        lead: "今日の記録と明日の予報をもとに、今夜使える場所を選びました。",
+        lead: "明日の予報と体質をもとに、今夜から使えるツボを選びました。",
         points: buildTodayTsuboPoints({
           symptomFocus: resolvedSymptomFocus,
           triggerKey: primary?.careKey || getLegacyCareTriggerKey(primary?.key || getForecastTriggerKey(forecast), completeRiskContext),
@@ -2327,8 +2324,6 @@ export function resolveDisplayedCarePlan({
   return enhanceDailyCarePlan({
     completedCare,
     lifestyleScene,
-    avoidLifestyleIds,
-    avoidLineCareIds,
     baseCarePlan,
     forecast,
     riskContext: completeRiskContext,
