@@ -3,6 +3,7 @@ import { requireGuestExperience } from "@/lib/guestExperienceServer";
 import { guestDailyCheckIn, loadDailyCheckInForm, writeDailyCheckIn } from "@/lib/condition/checkInRepo";
 import { normalizeCheckIn } from "@/lib/condition/symptoms";
 import { jstDateString } from "@/lib/dateJST";
+import { addDaysYmd } from "@/lib/records/analysis";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,7 +25,11 @@ export async function GET(req) {
     const { userId, guest } = await resolveOwner(req);
     const today = jstDateString();
     const data = guest
-      ? { check_in: guestDailyCheckIn(guest, today), recent_symptoms: [] }
+      ? {
+          check_in: guestDailyCheckIn(guest, today),
+          yesterday_check_in: guestDailyCheckIn(guest, addDaysYmd(today, -1)),
+          recent_symptoms: [],
+        }
       : await loadDailyCheckInForm(userId, today);
     return reply({ data });
   } catch (error) {

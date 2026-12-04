@@ -1,5 +1,6 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { GuideBotAvatar } from "@/components/illust/home/HeroGuideBot";
@@ -9,6 +10,11 @@ import { trackJourney } from "@/lib/journeyClient";
 
 const Context = createContext(null);
 export const useMimoru = () => useContext(Context);
+
+export function MimoruHeaderSlot() {
+  const setLauncherHost = useMimoru()?.setLauncherHost;
+  return <div ref={setLauncherHost} />;
+}
 
 // Reserve the actual bottom edge covered by a fixed action, including the
 // measured navigation below it. Unmounting/dismissing the action releases it.
@@ -63,6 +69,7 @@ function MimoruSession({ userId, guestId, children }) {
   const [selected, setSelected] = useState(null);
   const [initialPrompt, setInitialPrompt] = useState("");
   const [viewport, setViewport] = useState(null);
+  const [launcherHost, setLauncherHost] = useState(null);
   const [launcherClearances, setLauncherClearances] = useState({});
   const setLauncherClearance = useCallback((id, height) => {
     setLauncherClearances(current => {
@@ -147,15 +154,21 @@ function MimoruSession({ userId, guestId, children }) {
   const visible = (userId || guestId) && !/^\/(login|signup|auth|check\/run|checkout|expert)(\/|$)/.test(pathname);
   const panelHeight = viewport ? Math.min(700, Math.max(160, viewport.height - 28)) : 600;
   const value = { userId: userId || guestId, guest: !userId && Boolean(guestId), open, inlineId, selected, chat, fetchData, insightCache: insightCache.current, openChat, closeChat, viewportHeight: viewport?.height,
-    releaseInline, setLauncherClearance, expandChat: () => setInlineId(null), clearContext: () => { restoreAllowed.current = false; setSelected(null); } };
+    releaseInline, setLauncherClearance, setLauncherHost, expandChat: () => setInlineId(null), clearContext: () => { restoreAllowed.current = false; setSelected(null); } };
+  const launcher = visible && (!open || launcherHost) ? (
+    <button ref={launcherRef} type="button" onClick={() => openChat()}
+      aria-label="ミモルに聞く" aria-haspopup="dialog"
+      className={launcherHost
+        ? "flex min-h-11 items-center rounded-full bg-[#EDF5EF] pr-2.5 text-[11px] font-black text-[#24564C] ring-1 ring-inset ring-[#C9E1D5]"
+        : "fixed right-4 z-[65] flex items-center gap-1 rounded-full bg-white py-1 pl-1 pr-4 text-[12px] font-black text-[#24564C] shadow-[0_8px_28px_rgba(36,86,76,0.22)] ring-1 ring-[#B6D8CF]"}
+      style={launcherHost ? undefined : { bottom: `max(calc(var(--app-bottom-tabs-height, calc(96px + env(safe-area-inset-bottom, 0px))) + 12px), ${launcherBottom + 12}px)` }}>
+      <GuideBotAvatar mood="listening" className={launcherHost ? "h-9 w-9" : "h-12 w-12"} />
+      <span>{launcherHost ? "相談" : "ミモルに聞く"}</span>
+    </button>
+  ) : null;
   return <Context.Provider value={value}>
     {children}
-    {visible && !open ? <button ref={launcherRef} type="button" onClick={() => openChat()}
-      aria-label="ミモルに聞く" aria-haspopup="dialog"
-      className="fixed right-4 z-[65] flex items-center gap-1 rounded-full bg-white py-1 pl-1 pr-4 text-[12px] font-black text-[#24564C] shadow-[0_8px_28px_rgba(36,86,76,0.22)] ring-1 ring-[#B6D8CF]"
-      style={{ bottom: `max(calc(var(--app-bottom-tabs-height, calc(96px + env(safe-area-inset-bottom, 0px))) + 12px), ${launcherBottom + 12}px)` }}>
-      <GuideBotAvatar mood="listening" className="h-12 w-12" /><span>ミモルに聞く</span>
-    </button> : null}
+    {launcher && launcherHost ? createPortal(launcher, launcherHost) : launcher}
     {floating ? <>
       <div className="fixed inset-0 z-[110] bg-[#183E35]/15" onClick={closeChat} aria-hidden="true" />
       <section ref={panelRef} role="dialog" aria-modal="true" aria-labelledby="mimoru-title"

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createScenarioRunner, scenarios } from "./helpers/forecast-scenarios.mjs";
+import { buildCheckInGreeting } from "../lib/condition/checkInGreeting.js";
 import { getCareRecordLabels } from "../lib/condition/dailyCareInputs.js";
 import { normalizeCheckIn, normalizeSymptoms } from "../lib/condition/symptoms.js";
 import { checkInWeatherTimeline, learnCheckInWeatherFeedback, sampleCheckInWeather } from "../lib/condition/forecastFeedback.js";
@@ -83,6 +84,24 @@ test("care cards cite selected symptoms and moods that contributed to the item",
     ["首・肩のこり（張ってつっぱる）", "気分（イライラ）"]);
   assert.deepEqual(getCareRecordLabels(checkIn, { policies: [{ key: "nagasu" }] }), ["頭痛（頭が重い）"]);
   assert.deepEqual(getCareRecordLabels({ symptoms: ["none"], moods: ["steady"] }, { policies: [{ key: "sasaeru" }] }), []);
+});
+
+test("Mimoru connects the selected forecast and actual yesterday record with today's check-in", () => {
+  const groups = [{ detailLabel: "気圧低下", load: 0.58, peakStart: "17:00", peakEnd: "20:00" }];
+  const yesterdayCheckIn = { symptoms: ["headache_tight"], moods: [] };
+  const greeting = buildCheckInGreeting({ groups, signal: 1, yesterdayCheckIn });
+  assert.equal(greeting.forecastNote, "今日は17〜20時に気圧が下がる見込みです。");
+  assert.match(greeting.message, /昨日は「頭痛（ギュッと締め付けられる）」/);
+  assert.deepEqual(buildCheckInGreeting({ groups, signal: 1, tomorrow: true, trial: true }), {
+    forecastNote: "東京のお試し予報では、明日は17〜20時に気圧が下がる見込みです。",
+    message: "今の調子はいかがですか？",
+  });
+  assert.match(buildCheckInGreeting({ yesterdayCheckIn: { symptoms: ["none"], moods: ["anxious"] } }).message, /気分は不安/);
+  assert.deepEqual(buildCheckInGreeting({ groups: [{ load: 0 }], signal: 0 }), {
+    forecastNote: "", message: "今の調子はいかがですか？",
+  });
+  assert.equal(buildCheckInGreeting({ groups, tomorrow: true, careReady: true }).message,
+    "今日の記録と予報をもとに、今夜の先回りケアを選びました。");
 });
 
 test("weather matching excludes future hours and requires a contemporaneous series", () => {

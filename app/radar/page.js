@@ -1,5 +1,6 @@
 "use client";
 import InsightPanel, { useMimoruInsight } from "@/components/mimoru/InsightPanel";
+import { MimoruHeaderSlot } from "@/components/mimoru/MimoruProvider";
 import CareQuestion from "@/components/mimoru/CareQuestion";
 // app/radar/page.js
 import { trackFunnel } from "@/lib/funnelClient";
@@ -17,6 +18,7 @@ import ForecastHeaderControls from "@/components/forecast/ForecastHeaderControls
 import useForecastCareNavigation from "@/components/forecast/useForecastCareNavigation";
 import { getCareMovementImage } from "@/lib/radar_v1/careMovementImages";
 import DailyCheckInCard from "@/components/condition/DailyCheckInCard";
+import DailyCareIntro from "@/components/condition/DailyCareIntro";
 import { dailyCareInputs, getCareRecordLabels } from "@/lib/condition/dailyCareInputs";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -30,7 +32,6 @@ import Button from "@/components/ui/Button";
 import { WeatherIcon } from "@/components/illust/icons/weather";
 import {
   IconAttention,
-  IconCare,
   IconBolt,
   IconRadar,
   IconRipple,
@@ -90,21 +91,15 @@ function getPolicyIconPath(policyKey) {
 
 const CARE_DOMAIN_TONES = {
   live: {
-    softSurface: "bg-[#F4FAF7]",
     ink: "text-[#2F816E]",
-    inkSoft: "text-[#2F816E]/70",
     ring: "ring-[#CFE7DE]",
   },
   eat: {
-    softSurface: "bg-[#FFFBF4]",
     ink: "text-[#A56C18]",
-    inkSoft: "text-[#A56C18]/75",
     ring: "ring-[#EED8B4]",
   },
   loosen: {
-    softSurface: "bg-[#FBF8FC]",
     ink: "text-[#7B6588]",
-    inkSoft: "text-[#7B6588]/75",
     ring: "ring-[#E2D6E7]",
   },
 };
@@ -138,36 +133,12 @@ function ForecastRecordLink({ onOpenRecords, recorded = false, isToday = false }
   );
 }
 
-function CareSetNaviBridge({
-  eyebrow = "パーソナルケアショップ",
-  title,
-  lead,
-  buttonLabel = "候補を見る",
-  onClick,
-  toneKey = "live",
-}) {
-  const tone = CARE_DOMAIN_TONES[toneKey] || CARE_DOMAIN_TONES.live;
-
+function CareSetNaviBridge({ label, onClick }) {
   return (
-    <div className={["rounded-[20px] px-4 py-4 ring-1 shadow-sm", tone.softSurface, tone.ring].join(" ")}>
-      <div className={["text-[12px] font-black uppercase tracking-widest", tone.inkSoft].join(" ")}>
-        {eyebrow}
-      </div>
-      <div className="mt-1.5 text-[14px] font-black tracking-tight text-slate-900">
-        {title}
-      </div>
-      <div className="mt-1.5 text-[14px] font-bold leading-5 text-slate-600">
-        {lead}
-      </div>
-      <Button
-        variant="primary"
-        size="md"
-        onClick={onClick}
-        className="mt-3 w-full"
-      >
-        {buttonLabel}
-      </Button>
-    </div>
+    <button type="button" onClick={onClick} className="flex min-h-11 w-full items-center justify-between gap-3 rounded-2xl border border-[#DDEAE2] bg-[#F8FBF9] px-4 py-2.5 text-left text-[13px] font-bold text-[#375E51] hover:bg-[#EDF5EF]">
+      {label}
+      <span className="shrink-0" aria-hidden="true">›</span>
+    </button>
   );
 }
 
@@ -939,7 +910,12 @@ export default function RadarPage() {
     const abort = new AbortController();
     authedFetch("/api/radar/check-in", { signal: abort.signal }).then(({ data }) => {
       if (abort.signal.aborted) return;
-      setCheckInState({ key: checkInKey, checkIn: data?.check_in || null, recent: data?.recent_symptoms || [] });
+      setCheckInState({
+        key: checkInKey,
+        checkIn: data?.check_in || null,
+        yesterdayCheckIn: data?.yesterday_check_in || null,
+        recent: data?.recent_symptoms || [],
+      });
     }).catch(error => {
       if (abort.signal.aborted) return;
       setCheckInState({ key: checkInKey, error: error.message });
@@ -953,7 +929,7 @@ export default function RadarPage() {
       body: JSON.stringify({ ...input, recorded_on: todayTomorrow.today }),
     });
     if (!data?.check_in) throw new Error("記録の保存を確認できませんでした。");
-    setCheckInState({ key: checkInKey, checkIn: data.check_in, recent: readyCheckIn?.recent || [] });
+    setCheckInState(current => current?.key === checkInKey ? { ...current, checkIn: data.check_in } : current);
     setSelectedPoint(null);
     setTsuboExtraOpen(false);
     setFoodDetailOpen(false);
@@ -1565,7 +1541,7 @@ export default function RadarPage() {
   }
 
   return (
-    <AppShell title="体調予報" headerControls={headerControls} headerRight={locationButton}>
+    <AppShell title="体調予報" headerLeft={<MimoruHeaderSlot />} headerControls={headerControls} headerRight={locationButton}>
       <TrialWelcomeTrigger />
       {isTrialForecast && (
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-[20px] bg-[#EAF7F1] px-4 py-2 ring-1 ring-inset ring-[#CFE7DE]">
@@ -1721,41 +1697,24 @@ export default function RadarPage() {
           <Module
             id="daily-care-section"
             tabIndex={-1}
-            aria-label={selectedIsToday ? "今日のケア" : "明日のケア"}
+            aria-labelledby="daily-care-heading"
             className={[
               "p-5 bg-white ring-1 shadow-[0_18px_42px_-32px_rgba(15,23,42,0.24)]",
               careTone.ring,
             ].join(" ")}
           >
-            <div className="flex items-center gap-3">
-              <div
-                className={[
-                  "grid h-12 w-12 shrink-0 place-items-center rounded-[18px] ring-1 shadow-sm",
-                  careTone.softSurface,
-                  careTone.ink,
-                  careTone.ring,
-                ].join(" ")}
-              >
-                {checkIn && completedCareReady && careTab === "eat" ? (
-                  <IconBowl className="h-8 w-8" />
-                ) : checkIn && completedCareReady && careTab === "loosen" ? (
-                  <IconRipple className="h-8 w-8" />
-                ) : (
-                  <IconCare className="h-8 w-8" />
-                )}
-              </div>
-              <div className="min-w-0 flex-1">
-                <h2 className="text-[21px] font-black tracking-tight text-slate-900">
-                  {selectedIsToday ? "今日のケア" : "今夜の先回りケア"}
-                </h2>
-              </div>
-            </div>
+            <DailyCareIntro
+              groups={weatherLoadGroups} signal={forecast.signal}
+              tomorrow={!selectedIsToday} trial={isTrialForecast}
+              yesterdayCheckIn={readyCheckIn?.yesterdayCheckIn}
+              careReady={Boolean(checkIn && completedCareReady && carePlan)}
+            />
 
             <DailyCheckInCard key={checkInKey} checkIn={checkIn}
               recentSymptoms={readyCheckIn?.recent || []}
               loading={!readyCheckIn} loadError={readyCheckIn?.error}
               onReload={() => { setCheckInState(null); setCheckInRetry(value => value + 1); }}
-              onSave={saveCheckIn} tomorrow={!selectedIsToday} />
+              onSave={saveCheckIn} />
 
             {checkIn ? <>
             {careActionError ? (
@@ -1964,10 +1923,7 @@ export default function RadarPage() {
                 ) : null}
                 {selectedIsToday ? <PurchasedCareItemsPanel items={purchasedCareItemsByCategory.point} renderActionButton={actionButtonFor} /> : null}
                 {pointToolQueryRows(pointToolContext(tsuboPoints)).length > 0 && tsuboPoints.length > 0 ? <CareSetNaviBridge
-                  title={selectedIsToday ? "このツボケアに合う道具を見る" : "明日に使うほぐし道具を見ておく"}
-                  lead="選ばれたツボに使えるお灸やツボ押し棒を探せます。ラインケアの対象ツボには、家庭用シール鍼も案内します。"
-                  buttonLabel={selectedIsToday ? "ツボケアに合う候補を見る" : "明日のほぐし候補を見る"}
-                  toneKey="loosen"
+                  label="ツボケアに使える道具を見る"
                   onClick={() => router.push(buildCareNaviUrl("point"))}
                 /> : null}
               </div>
@@ -2224,12 +2180,7 @@ export default function RadarPage() {
                 </div>
                 {selectedIsToday ? <PurchasedCareItemsPanel items={purchasedCareItemsByCategory.eat} renderActionButton={actionButtonFor} /> : null}
                 <CareSetNaviBridge
-                  title="食養生を続けるお茶・健康食品を見る"
-                  lead={food?.commerce_context?.summary
-                    ? `${food.commerce_context.summary}という方針に合う薬膳茶や食養生系の健康食品を探せます。`
-                    : "体質とケア方針に合う薬膳茶や食養生系の健康食品を探せます。"}
-                  buttonLabel="食養生の候補を見る"
-                  toneKey="eat"
+                  label="食養生のお茶・健康食品を見る"
                   onClick={() => router.push(buildCareNaviUrl("eat"))}
                 />
               </div>
@@ -2247,10 +2198,7 @@ export default function RadarPage() {
 
           <div data-personal-care-shop>
             <CareSetNaviBridge
-              title="暮らしに合う道具も探せます"
-              lead="体質や天気に合わせて、休息や作業環境を整える道具を探せます。"
-              buttonLabel="暮らしのケア用品を見る"
-              toneKey="live"
+              label="暮らしのケア用品を見る"
               onClick={() => router.push(buildCareNaviUrl("live"))}
             />
             {selectedIsToday ? <PurchasedCareItemsPanel items={purchasedCareItemsByCategory.live} renderActionButton={actionButtonFor} /> : null}

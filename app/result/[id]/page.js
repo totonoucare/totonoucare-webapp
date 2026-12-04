@@ -25,7 +25,6 @@ import {
   buildConstitutionWeatherAffinityV2,
   rankConstitutionWeatherAffinityV2,
 } from "@/lib/radar_v1/personalizeForecastV2";
-import { CoreIllust } from "@/components/illust/core";
 import { SubIllust } from "@/components/illust/sub";
 import { MeridianIllust } from "@/components/illust/meridian";
 import {
@@ -43,6 +42,7 @@ import { buildBaseCarePreferences } from "@/lib/diagnosis/v2/carePreferences";
 import { buildResultCareExample } from "@/lib/diagnosis/v2/resultCareExample";
 import ResultCareExample from "@/components/diagnosis/ResultCareExample";
 import CarePolicyCard from "@/components/diagnosis/ResultCarePolicyCard";
+import ConstitutionTypeOverview from "@/components/diagnosis/ConstitutionTypeOverview";
 import { observeResultSaveCtaScroll, resultCtaDismissed, dismissResultCta, shouldShowResultIntroCta } from "@/lib/resultSaveCta";
 import ConstitutionUpdateDialog from "@/components/diagnosis/ConstitutionUpdateDialog";
 
@@ -859,14 +859,10 @@ function ResultPage({ params }) {
             
             <div className="relative z-10 px-6 pt-8 pb-8 sm:px-8">
               
-              {/* 体質の軸を堂々と表示 */}
               <div className="flex flex-col items-center text-center">
-                <div className="text-[12px] font-black uppercase tracking-widest text-[var(--accent-ink)]/72">
-                  体質トリセツ
-                </div>
-                <div className="mt-2 text-[34px] font-black tracking-tight text-slate-900 leading-[1.12]">
+                <h1 className="text-[34px] font-black tracking-tight text-slate-900 leading-[1.12]">
                   {core?.title || "—"}
-                </div>
+                </h1>
                 {core?.short ? (
                   <div className="mt-3">
                     <span className="inline-flex items-center rounded-full bg-white px-3.5 py-1.5 text-[12px] font-extrabold text-[var(--accent-ink)] ring-1 ring-inset ring-[color-mix(in_srgb,var(--accent),white_70%)] shadow-sm">
@@ -876,28 +872,7 @@ function ResultPage({ params }) {
                 ) : null}
               </div>
 
-              <div className="mt-7 flex flex-col items-center gap-5 sm:flex-row sm:items-start">
-                <div className="shrink-0">
-                  <div className="grid h-[138px] w-[138px] place-items-center overflow-hidden rounded-[28px] bg-white p-2 ring-1 ring-[color-mix(in_srgb,var(--accent),white_74%)] shadow-[0_16px_34px_-24px_rgba(36,86,76,0.38)] transition-transform hover:scale-105">
-                    <CoreIllust
-                      code={computed?.core_code}
-                      title={core?.title || "体質タイプ"}
-                      className="h-full w-full object-contain"
-                    />
-                  </div>
-                </div>
-                {resultFinding ? (
-                  <section className="w-full rounded-[24px] bg-white p-4 text-left ring-1 ring-[#D3E1D5]" aria-labelledby="result-finding-title">
-                    <h2 id="result-finding-title" className="text-lg font-black leading-snug text-[#24564C]">{resultFinding.title}</h2>
-                    <p className="mt-2 text-xs font-bold leading-6 text-[#567567]">{resultFinding.evidence}</p>
-                    <p className="mt-2 text-sm leading-7 text-slate-700">{resultFinding.body}</p>
-                  </section>
-                ) : (
-                  <div className="w-full rounded-[26px] bg-[color-mix(in_srgb,var(--mint),white_64%)] px-4 py-4 text-center text-[14px] font-bold leading-relaxed text-slate-600 ring-1 ring-[color-mix(in_srgb,var(--accent),white_80%)] sm:text-left">
-                    {core?.tcm_hint || ""}
-                  </div>
-                )}
-              </div>
+              <ConstitutionTypeOverview coreCode={computed?.core_code} />
 
             </div>
           </div>
@@ -950,6 +925,14 @@ function ResultPage({ params }) {
                       <div className="text-[13px] font-bold text-slate-500">良好なバランスです。</div>
                     )}
                   </div>
+
+                  {resultFinding ? (
+                    <section className="border-l-2 border-[#A9CDBF] pl-4" aria-labelledby="result-finding-title">
+                      <h3 id="result-finding-title" className="text-[16px] font-black leading-snug text-[#24564C]">{resultFinding.title}</h3>
+                      <p className="mt-2 text-xs font-bold leading-6 text-[#567567]">{resultFinding.evidence}</p>
+                      <p className="mt-2 text-sm leading-7 text-slate-700">{resultFinding.body}</p>
+                    </section>
+                  ) : null}
 
                   <div className="h-px w-full bg-slate-100" />
 

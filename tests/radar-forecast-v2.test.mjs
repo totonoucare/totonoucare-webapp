@@ -17,6 +17,7 @@ const workflowSource = await readFile(new URL("../.github/workflows/radar-foreca
 const notificationSource = await readFile(new URL("../lib/push/runRadarNotificationCron.js", import.meta.url), "utf8");
 const weatherInfluencesSource = await readFile(new URL("../components/forecast/WeatherInfluences.jsx", import.meta.url), "utf8");
 const radarPageSource = await readFile(new URL("../app/radar/page.js", import.meta.url), "utf8");
+const dailyCareIntroSource = await readFile(new URL("../components/condition/DailyCareIntro.jsx", import.meta.url), "utf8");
 const radarUtilsSource = await readFile(new URL("../app/radar/utils.js", import.meta.url), "utf8") + await readFile(new URL("../lib/radar_v1/forecastPresentation.js", import.meta.url), "utf8");
 const homeClientSource = await readFile(new URL("../app/HomeClient.jsx", import.meta.url), "utf8") + await readFile(new URL("../components/forecast/HomeForecastStrip.jsx", import.meta.url), "utf8");
 const weatherIconSource = await readFile(new URL("../components/illust/icons/weather.jsx", import.meta.url), "utf8");
@@ -834,7 +835,8 @@ test("constitution guide shares V2 affinities and treats pressure as one slot", 
 });
 
 test("forecast and constitution copy reflect the V2 hierarchy while keeping metaphors concrete", () => {
-  assert.match(radarPageSource, /selectedIsToday \? "今日のケア" : "今夜の先回りケア"/);
+  assert.match(radarPageSource, /<DailyCareIntro[^>]*tomorrow=\{!selectedIsToday\}/);
+  assert.match(dailyCareIntroSource, /tomorrow \? "今夜の先回りケア" : "今日のケア"/);
   assert.match(resultPageSource, /寒さ・暑さへの感じ方、天気への感じやすさ、気・血・水の6つの傾向/);
   assert.doesNotMatch(resultPageSource, /天候の影響がストレートに現れやすくなります/);
   assert.match(radarUtilsSource, /食後の重さが残りやすい日/);

@@ -10,7 +10,7 @@ const timeFormat = new Intl.DateTimeFormat("ja-JP", {
   timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
 });
 
-export default function DailyCheckInCard({ checkIn, recentSymptoms, loading, loadError, onReload, onSave, tomorrow }) {
+export default function DailyCheckInCard({ checkIn, recentSymptoms, loading, loadError, onReload, onSave }) {
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -67,21 +67,15 @@ export default function DailyCheckInCard({ checkIn, recentSymptoms, loading, loa
     return normalizeCheckIn({ symptoms: [...selected, value], moods: current.moods })?.symptoms.includes(value);
   });
   return (
-    <form className="mt-4 space-y-4" onSubmit={save} aria-label="今日の体調を記録">
-      <div>
-        <h3 className="text-base font-black text-[#24564C]">いま、どんな調子？</h3>
-        <p className="mt-1 text-[13px] leading-6 text-slate-600">{tomorrow
-          ? "今日の体調と明日の天気から、今夜できるケアを選びます。"
-          : "いまの不調や気分から、食べる・ほぐすケアを選びます。"}</p>
-      </div>
-      <fieldset className="min-w-0 space-y-2">
-        <legend className="mb-2 text-sm font-black text-slate-800">不調</legend>
+    <form className="mt-5 space-y-5" onSubmit={save} aria-label="今日の体調を記録">
+      <fieldset className="min-w-0 space-y-3">
+        <legend className="mb-2 text-[14px] font-black text-[#203F36]">今の不調</legend>
         {shortcuts.length ? (
-          <div className="rounded-2xl bg-[#F5F9F6] p-2">
-            <p className="mb-1 px-1 text-[11px] font-bold text-[#426758]">最近選んだ不調</p>
+          <div className="border-l-2 border-[#AACEBF] pl-2.5">
+            <p className="mb-1.5 text-[11px] font-bold text-[#426758]">最近選んだ不調</p>
             <div className="flex flex-wrap gap-1.5">
               {shortcuts.map(value => (
-                <ConditionChip key={value} selected={false} disabled={saving} onClick={() => {
+                <ConditionChip key={value} selected={false} disabled={saving} className="!rounded-xl !bg-[#F1F7F3] text-left" onClick={() => {
                   const symptoms = [...current.symptoms.filter(item => item !== "none"), value];
                   setDraft({ ...current, symptoms: normalizeCheckIn({ symptoms, moods: current.moods }).symptoms });
                 }}>
@@ -94,10 +88,10 @@ export default function DailyCheckInCard({ checkIn, recentSymptoms, loading, loa
         <SymptomPicker value={current.symptoms} onChange={symptoms => setDraft({ ...current, symptoms })} daily disabled={saving} />
       </fieldset>
       <fieldset className="min-w-0">
-        <legend className="mb-2 text-sm font-black text-slate-800">気分 <span className="ml-1 text-xs font-medium text-slate-500">任意</span></legend>
+        <legend className="mb-2 text-[14px] font-black text-[#203F36]">今の気分 <span className="ml-1 text-xs font-medium text-slate-500">任意</span></legend>
         <div className="flex flex-wrap gap-2">
           {DAILY_MOODS.map(([key, label]) => (
-            <ConditionChip key={key} selected={current.moods.includes(key)} disabled={saving} onClick={() => toggleMood(key)}>{label}</ConditionChip>
+            <ConditionChip key={key} selected={current.moods.includes(key)} disabled={saving} className="!rounded-full" onClick={() => toggleMood(key)}>{label}</ConditionChip>
           ))}
         </div>
       </fieldset>

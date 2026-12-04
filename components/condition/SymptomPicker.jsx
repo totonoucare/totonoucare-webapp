@@ -7,8 +7,8 @@ const chip = "inline-flex min-h-11 items-center gap-1.5 rounded-2xl px-3 py-2 te
 const selectedChip = "bg-[#E4F3EA] text-[#225B49] ring-[#9DCDB8]";
 const unselectedChip = "bg-white text-slate-700 ring-[#DCE7E0] hover:bg-[#F5F9F6]";
 
-export function ConditionChip({ selected, children, ...props }) {
-  return <button type="button" aria-pressed={selected} className={`${chip} justify-center ${selected ? selectedChip : unselectedChip}`} {...props}>
+export function ConditionChip({ selected, children, className = "", ...props }) {
+  return <button type="button" aria-pressed={selected} className={`${chip} justify-center ${selected ? selectedChip : unselectedChip} ${className}`} {...props}>
     {children}
   </button>;
 }
@@ -54,16 +54,16 @@ export default function SymptomPicker({ value = [], onChange, daily = false, dis
         return (
           <Fragment key={group.key}>
             {group.key === "none" ? (
-              <ConditionChip selected={selected} disabled={disabled} onClick={() => { setOpen(""); onChange(["none"]); }}>
+              <ConditionChip selected={selected} disabled={disabled} className={daily ? "col-span-full !rounded-xl" : ""} onClick={() => { setOpen(""); onChange(["none"]); }}>
                 {group.label}
               </ConditionChip>
             ) : (
               <button type="button" disabled={disabled} aria-expanded={expanded}
                 aria-controls={expanded ? panelId : undefined}
-                className={`${chip} justify-between text-left ${selected ? selectedChip : unselectedChip}`}
+                className={`${chip} justify-between text-left ${selected ? selectedChip : unselectedChip} ${daily ? "!rounded-xl" : ""}`}
                 onClick={event => toggleGroup(group, event.currentTarget)}>
                 <span>{group.label}</span>
-                <span className="shrink-0 text-[11px]" aria-label={selected ? `${count || 1}件選択中` : undefined}>
+                <span className={`shrink-0 text-[11px] ${daily ? "grid h-5 w-5 place-items-center rounded-full bg-[#E6F0EA] text-[#376655]" : ""}`} aria-label={selected ? `${count || 1}件選択中` : undefined}>
                   {selected ? count || "✓" : expanded ? "−" : "+"}
                 </span>
               </button>
