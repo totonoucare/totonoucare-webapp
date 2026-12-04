@@ -1,5 +1,7 @@
 "use client";
 // app/result/[id]/page.js
+import { buildResultFinding } from "@/lib/diagnosis/v2/symptomInterpretation";
+import { selectedSymptomGroups } from "@/lib/condition/symptoms";
 import InsightPanel, { useMimoruInsight } from "@/components/mimoru/InsightPanel";
 import { useMimoruLauncherClearance } from "@/components/mimoru/MimoruProvider";
 import { trackFunnel } from "@/lib/funnelClient";
@@ -286,20 +288,21 @@ function buildWeatherCompatibility({ answers, computed, symptomKey, core, subLab
   const reactionAxis = Number(affinityProfile?.normalized_constitution?.axes?.yin_yang_score || 0);
   const pressureResponseDirection = reactionAxis >= 0 ? "accel" : "brake";
 
+  const noReportedSymptoms = answers?.recent_symptoms?.includes("none");
   const items = rankConstitutionWeatherAffinityV2(affinityProfile.weights)
     .slice(0, 3)
     .map(({ key }, index) => ({
       key,
       label: weatherLabel(key),
       rankLabel: getImpactRankLabel(index),
-      body: weatherBody(key, symptomKey, coreCode, subCodes, pressureResponseDirection),
+      body: weatherBody(key, noReportedSymptoms ? null : symptomKey, coreCode, subCodes, pressureResponseDirection),
     }));
 
   return {
     intro: buildCompatIntro(),
     items,
-    signs: buildLikelySigns({ symptomKey, subCodes }),
-    radarBridge: buildRadarBridge({ symptomKey }),
+    signs: noReportedSymptoms ? [] : buildLikelySigns({ symptomKey, subCodes }),
+    radarBridge: answers?.recent_symptoms ? "予報では、天気の影響が強まる時間帯を確認できます。その日の体調を記録すると、食事とほぐし方が決まります。" : buildRadarBridge({ symptomKey }),
   };
 }
 
@@ -389,6 +392,9 @@ function buildLikelySigns({ symptomKey, subCodes }) {
       break;
     case "neck_shoulder":
       signs = ["首から肩にかけて張る", "背中までこわばる", "力が入りっぱなしになる"];
+      break;
+    case "digestion":
+      signs = ["食後に胃が重い", "お腹が張る"];
       break;
     case "low_back_pain":
       signs = ["腰のあたりが重だるい", "立ち上がりにこわばる", "下半身が冷えやすい"];
@@ -549,9 +555,9 @@ function ResultPage({ params }) {
   const diagnosisSymptomKey = event?.diagnosis_symptom_focus || answers?.symptom_focus || event?.symptom_focus || "fatigue";
   const activeSymptomKey = event?.active_symptom_focus || diagnosisSymptomKey;
   const symptomKey = activeSymptomKey;
-  const diagnosisSymptomLabel = useMemo(() => SYMPTOM_LABELS[diagnosisSymptomKey] || "だるさ・疲労", [diagnosisSymptomKey]);
   const symptomLabel = useMemo(() => SYMPTOM_LABELS[symptomKey] || "だるさ・疲労", [symptomKey]);
-  const symptomChanged = diagnosisSymptomKey && symptomKey && diagnosisSymptomKey !== symptomKey;
+  const recentSymptoms = answers?.recent_symptoms;
+  const resultFinding = useMemo(() => buildResultFinding(answers, computed), [answers, computed]);
 
   const core = useMemo(() => getCoreLabel(computed?.core_code), [computed?.core_code]);
   const subLabels = useMemo(() => getSubLabels(computed?.sub_labels), [computed?.sub_labels]);
@@ -585,7 +591,7 @@ function ResultPage({ params }) {
   const resultInsight = useMimoruInsight({ kind: "result", result_id: id, symptom_focus: symptomKey,
     revision: JSON.stringify([computed?.core_code, computed?.axes, computed?.sub_labels]) },
     Boolean(event?.id && !loadingEvent && !event?.retake_required));
-  const insightQuestionContext = { label: symptomLabel + "と体質の見立て", request: { kind: "result", result_id: id, symptom_focus: symptomKey } };
+  const insightQuestionContext = { label: recentSymptoms ? "回答と体質の見立て" : symptomLabel + "と体質の見立て", request: { kind: "result", result_id: id, symptom_focus: symptomKey } };
 
   async function attachToAccount(confirmUpdate = false) {
     if (attachingRef.current) return;
@@ -853,15 +859,6 @@ function ResultPage({ params }) {
             
             <div className="relative z-10 px-6 pt-8 pb-8 sm:px-8">
               
-              {/* お困りの不調はバッジ化して邪魔にならないように */}
-              <div className="mb-6 flex justify-center">
-                <div className="inline-flex items-center gap-1.5 rounded-full bg-[rgba(255,255,255,0.86)] px-3.5 py-1.5 ring-1 ring-[color-mix(in_srgb,var(--accent),white_76%)] shadow-sm backdrop-blur-md">
-                  <span className="text-[12px] font-extrabold text-slate-500">
-                    {event?.is_current ? "現在の不調" : "チェック時の不調"}：{symptomLabel}{symptomChanged ? `（チェック時：${diagnosisSymptomLabel}）` : ""}
-                  </span>
-                </div>
-              </div>
-
               {/* 体質の軸を堂々と表示 */}
               <div className="flex flex-col items-center text-center">
                 <div className="text-[12px] font-black uppercase tracking-widest text-[var(--accent-ink)]/72">
@@ -889,9 +886,17 @@ function ResultPage({ params }) {
                     />
                   </div>
                 </div>
-                <div className="w-full rounded-[26px] bg-[color-mix(in_srgb,var(--mint),white_64%)] px-4 py-4 text-center text-[14px] font-bold leading-relaxed text-slate-600 ring-1 ring-[color-mix(in_srgb,var(--accent),white_80%)] sm:text-left">
-                  {core?.tcm_hint || ""}
-                </div>
+                {resultFinding ? (
+                  <section className="w-full rounded-[24px] bg-white p-4 text-left ring-1 ring-[#D3E1D5]" aria-labelledby="result-finding-title">
+                    <h2 id="result-finding-title" className="text-lg font-black leading-snug text-[#24564C]">{resultFinding.title}</h2>
+                    <p className="mt-2 text-xs font-bold leading-6 text-[#567567]">{resultFinding.evidence}</p>
+                    <p className="mt-2 text-sm leading-7 text-slate-700">{resultFinding.body}</p>
+                  </section>
+                ) : (
+                  <div className="w-full rounded-[26px] bg-[color-mix(in_srgb,var(--mint),white_64%)] px-4 py-4 text-center text-[14px] font-bold leading-relaxed text-slate-600 ring-1 ring-[color-mix(in_srgb,var(--accent),white_80%)] sm:text-left">
+                    {core?.tcm_hint || ""}
+                  </div>
+                )}
               </div>
 
             </div>
@@ -948,9 +953,25 @@ function ResultPage({ params }) {
 
                   <div className="h-px w-full bg-slate-100" />
 
-                  <InsightPanel insight={resultInsight} title={`${symptomLabel}と体質のつながり`} context={insightQuestionContext} />
+                  <InsightPanel insight={resultInsight} title={recentSymptoms ? "回答と体質のつながり" : `${symptomLabel}と体質のつながり`} context={insightQuestionContext} />
 
                   <div className="h-px w-full bg-slate-100" />
+
+                  {recentSymptoms && recentSymptoms[0] !== "none" ? (
+                    <section aria-label="チェックで選んだ不調">
+                      <h3 className="mb-2 text-base font-black text-slate-900">チェックで選んだ不調</h3>
+                      <dl className="divide-y divide-[#E3EDE6] rounded-[18px] bg-[#F5F9F6] px-4">
+                        {selectedSymptomGroups(recentSymptoms).map(group => (
+                          <div key={group.key} className="py-2.5">
+                            <dt className="text-xs font-black text-[#426758]">{group.label}</dt>
+                            <dd className="mt-1 text-sm leading-6 text-slate-700">
+                              {group.options.filter(([key]) => recentSymptoms.includes(key)).map(([, label]) => label).join("、")}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </section>
+                  ) : null}
 
                   {/* 体のラインは体質判定と分離し、結果後に任意登録する。 */}
                   <div>
@@ -1114,6 +1135,7 @@ function ResultPage({ params }) {
 
                 <div className="h-px w-full bg-slate-100" />
 
+                {weatherCompat.signs.length > 0 && <>
                 <div>
                   <div className="flex items-center gap-2.5 mb-4">
                     <IconBolt className="h-5 w-5 text-[#e2aa3b]" />
@@ -1131,6 +1153,7 @@ function ResultPage({ params }) {
 
                 <div className="h-px w-full bg-slate-100" />
 
+                </>}
                 <div>
                   <div className="flex items-center gap-2.5 mb-4">
                     <IconCompass className="h-5 w-5 text-[var(--accent)]" />

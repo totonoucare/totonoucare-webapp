@@ -96,6 +96,7 @@ export default function RecordsCalendar({
           const selected = cell.date === selectedDate;
           const future = cell.date > today;
           const hasReview = row?.review?.condition_level != null;
+          const hasCheckIn = Boolean(row?.check_in);
 
           return (
             <button
@@ -121,7 +122,9 @@ export default function RecordsCalendar({
               </div>
 
               <div className="mt-1 text-center text-[17px] font-black leading-none text-slate-700">
-                {hasReview ? conditionSymbol(row.review.condition_level) : ""}
+                {hasReview ? conditionSymbol(row.review.condition_level) : hasCheckIn ? (
+                  <span className="text-[#2F816E]" title="不調・気分の記録" aria-label="不調・気分の記録">•</span>
+                ) : ""}
               </div>
 
               <div className="absolute inset-x-1 bottom-1.5 flex justify-center gap-1">
@@ -142,7 +145,7 @@ export default function RecordsCalendar({
       </div>
 
       <div className="mt-4 rounded-[18px] bg-[#F7FAF8] px-3.5 py-3 text-[12px] font-bold leading-5 text-slate-500 ring-1 ring-[#E8F0EB]">
-        上の細い色は予報、○△×は実際の体調、下の色点は暮らす・食べる・ほぐすの記録です。
+        上の帯は予報です。中央の • は不調と気分の記録、○△×は振り返り、下の色点は行ったケアを表します。
       </div>
     </section>
   );

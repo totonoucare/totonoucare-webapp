@@ -31,6 +31,10 @@ test("diagnosis answers are required, allow-listed, and sanitized", async () => 
   for (let pass = 0; pass < 4; pass += 1) {
     for (const question of getQuestions(answers)) {
       if (answers[question.key] !== undefined) continue;
+      if (question.type === "symptom_groups") {
+        answers[question.key] = ["headache_pulsing", "sleep_onset"];
+        continue;
+      }
       const first = question.options[0].value;
       answers[question.key] = question.type === "multi" ? [first] : first;
     }
@@ -39,12 +43,12 @@ test("diagnosis answers are required, allow-listed, and sanitized", async () => 
 
   const valid = validateDiagnosisAnswers(answers);
   assert.equal(valid.ok, true);
-  assert.equal(valid.answers.symptom_focus, "fatigue");
+  assert.deepEqual(valid.answers.recent_symptoms, ["headache_pulsing", "sleep_onset"]);
   assert.equal(Object.hasOwn(valid.answers, "untrusted_extra"), false);
 
   assert.equal(validateDiagnosisAnswers({}).ok, false);
   assert.equal(
-    validateDiagnosisAnswers({ ...answers, symptom_focus: "not_a_real_symptom" }).ok,
+    validateDiagnosisAnswers({ ...answers, recent_symptoms: ["not_a_real_symptom"] }).ok,
     false
   );
 });

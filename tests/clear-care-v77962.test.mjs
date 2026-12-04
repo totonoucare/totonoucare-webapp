@@ -55,13 +55,14 @@ test('food adoption records preserve their meaning through API cleaning, identit
  assert.equal(visible.label,`${item.meta.consumed_name}の提案`);assert.equal(visible.canonical_key,item.canonical_key);
 });
 
-test('tabs start with food; category deep links and date switches keep user intent',()=>{
+test('care waits for a daily record and starts with food',()=>{
  assert.match(page,/\[careTab, setCareTab\] = useState\("eat"\)/);
- assert.match(page,/key: "eat", label: "食べる"[\s\S]*key: "loosen", label: "ほぐす"[\s\S]*key: "live", label: "暮らす"/);
+ assert.match(page,/<DailyCheckInCard[\s\S]*?\{checkIn \? <>/);
+ assert.match(page,/key: "eat", label: "食べる"[\s\S]*key: "loosen", label: "ほぐす"/); assert.doesNotMatch(page,/key: "live", label: "暮らす"/);
  assert.match(shop,/\[singleCategory, setSingleCategory\] = useState\("eat"\)/);
  assert.match(shop,/\[viewMode, setViewMode\] = useState\("single"\)/);
  assert.match(shop,/setSingleCategory\(nextCategory\)/);
- assert.equal((page.match(/setCareTab\(/g)||[]).length,0); // Tab changes use onChange; no date-load reset.
+ assert.doesNotMatch(page,/setSelectedSymptomKey|showSymptomEditor/);
  assert.doesNotMatch(page,/できそうなケアを一つ|foodContextChips|lifestyleContextChips|lifestylePlan\.forecast_insight/);
  assert.match(page,/carePlan\?\.care_theme\?\.selection_reason/);
 });

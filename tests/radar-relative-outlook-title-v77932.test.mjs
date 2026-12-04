@@ -86,7 +86,7 @@ test("明日の見立ては数値差と天気要因の差から全文を組み�
   assert.doesNotMatch(lower, /明日は明日は/);
 });
 
-test("今日の見立てと比較データ欠損時は従来どおり成立する", async () => {
+test("文章ヘルパーは比較データなしで動作し、予報画面は気象要素を表示する", async () => {
   const today = radarUtils.getForecastModeLead(
     [dampFactor()],
     1,
@@ -106,10 +106,8 @@ test("今日の見立てと比較データ欠損時は従来どおり成立す�
   assert.match(today, /^今日は/);
   assert.match(tomorrowWithoutComparison, /^明日は/);
   assert.match(page, /todayComparisonBundle/);
-  assert.match(page, /currentScore: currentForecastScore/);
-  assert.match(page, /todayScore: todayComparisonScore/);
-  assert.match(page, /currentWeatherGroups: currentWeatherLoadGroups/);
-  assert.match(page, /todayWeatherGroups: todayComparisonWeatherLoadGroups/);
+  assert.match(page, /<WeatherInfluences groups=\{weatherLoadGroups\}/);
+  assert.doesNotMatch(page, /getForecastModeLead|todayComparisonScore/);
   assert.doesNotMatch(page, /体調ゆらぎ予報/);
   assert.match(gauge, /<tspan fontSize="34">\{animatedIndex\}<\/tspan>/);
   assert.match(gauge, /<tspan dx="5" fontSize="18" fontWeight="900">\/ 100<\/tspan>/);

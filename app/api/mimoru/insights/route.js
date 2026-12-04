@@ -40,10 +40,11 @@ export async function POST(req) {
       }
       subject = guest ? await guestForecastSubject(req, guest, body) : await loadForecastSubject({
         user, forecastId: body.forecast_id, mode: body.mode, lifestyleScene: body.lifestyle_scene || "general",
-        forecastRevision: body.expected_revision || null,
+        forecastRevision: body.expected_revision || null, checkInRevision: body.check_in_revision || null,
       });
     }
-    if (body.symptom_focus && body.symptom_focus !== subject.profile.symptom_focus) {
+    const currentFocus = body.kind === "forecast" ? subject.daily.symptom_focus : subject.profile.symptom_focus;
+    if (body.symptom_focus && body.symptom_focus !== currentFocus) {
       throw insightError("不調が更新されました。画面を読み直してください。", "subject_changed", 409);
     }
     const base = await ensureInsight({ userId: guest?.id || user.id, guest: Boolean(guest), guestRequest: guest ? req : null, kind: "constitution", input: subject.base, eventId: subject.eventId });

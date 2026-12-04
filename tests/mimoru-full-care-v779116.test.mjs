@@ -98,7 +98,7 @@ test('full care validation rejects missing fields, overlong output and mismatche
 });
 
 test('plain-language insights use a new cache version and hash every care text input',()=>{
- assert.equal(model.INSIGHT_VERSION,'mimoru_plain_language_v9_20261120');
+ assert.equal(model.INSIGHT_VERSION,'mimoru_condition_check_ins_v10_20261204');
  const base={care_example:{item_key:'one',care_facts:{version:'v1'}}};
  const key=model.insightKey('constitution',base,'m');
  assert.notEqual(key,model.insightKey('constitution',{care_example:{item_key:'two',care_facts:{version:'v1'}}},'m'));

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import AppShell, { Module, ModuleHeader } from "@/components/layout/AppShell";
 import Button from "@/components/ui/Button";
+import SymptomPicker from "@/components/condition/SymptomPicker";
 import { getQuestions } from "@/lib/diagnosis/v2/questions";
 import { IconCheck } from "@/components/illust/icons/check";
 import { supabase } from "@/lib/supabaseClient";
@@ -112,7 +113,7 @@ export default function CheckRunPage() {
       const savedQuestions = getQuestions(saved);
       const idx = savedQuestions.findIndex((qq) => {
         const v = saved?.[qq.key];
-        if (qq.type === "multi") return !Array.isArray(v) || v.length === 0;
+        if (qq.type === "multi" || qq.type === "symptom_groups") return !Array.isArray(v) || v.length === 0;
         return v === undefined || v === null || v === "";
       });
 
@@ -147,7 +148,8 @@ export default function CheckRunPage() {
   const ansKey = q?.key;
 
   const rawSelected = ansKey ? answers?.[ansKey] : undefined;
-  const isMulti = q?.type === "multi";
+  const isGrouped = q?.type === "symptom_groups";
+  const isMulti = q?.type === "multi" || isGrouped;
   const selected = isMulti
     ? Array.isArray(rawSelected)
       ? rawSelected
@@ -195,6 +197,17 @@ export default function CheckRunPage() {
       return next;
     });
 
+    setError("");
+  }
+
+  function pickRecentSymptoms(values) {
+    if (submittingRef.current || createdResultRef.current) return;
+    setAnswers((previous) => {
+      const next = { ...previous, recent_symptoms: values };
+      delete next.symptom_focus;
+      persist(next);
+      return next;
+    });
     setError("");
   }
 
@@ -337,7 +350,14 @@ export default function CheckRunPage() {
               {q.title}
             </div>
 
-            <div className="mt-6 space-y-2.5">
+            {isGrouped ? (
+              <div className="mt-3 space-y-4">
+                <p className="text-sm leading-6 text-slate-600">当てはまる項目を開いて、近い症状を選んでください。複数選べます。</p>
+                <SymptomPicker value={selected} onChange={pickRecentSymptoms}
+                  disabled={submitting || Boolean(createdResultRef.current)} />
+              </div>
+            ) : (
+              <div className="mt-6 space-y-2.5">
               {q.options.map((opt) => {
                 const isSel = isMulti
                   ? selected.includes(opt.value)
@@ -406,8 +426,9 @@ export default function CheckRunPage() {
                 );
               })}
             </div>
+            )}
 
-            {isMulti ? (
+            {q.type === "multi" ? (
               <div className="mt-4 flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-[12px] font-extrabold text-slate-500 ring-1 ring-inset ring-slate-200/50">
                 <svg
                   viewBox="0 0 20 20"

@@ -10,7 +10,7 @@ const radarPageSource = await readFile(
 test("ケア方針欄は方針ピルと一文だけを表示する", () => {
   assert.match(radarPageSource, /今日のケア方針/);
   assert.match(radarPageSource, /明日のケア方針/);
-  assert.match(radarPageSource, /safeArray\(carePolicies\?\.policies\)/);
+  assert.match(radarPageSource, /careTab === "eat" \? food.care_theme\?\.policies : carePolicies\?\.policies/);
   assert.match(radarPageSource, /carePlan\?\.care_theme\?\.selection_reason/);
 
   assert.doesNotMatch(radarPageSource, />体質の土台</);
@@ -19,9 +19,9 @@ test("ケア方針欄は方針ピルと一文だけを表示する", () => {
   assert.doesNotMatch(radarPageSource, /careManifestationText/);
 });
 
-test("見立ては予報に置き、ケアタブは具体案から始める", () => {
-  assert.match(radarPageSource, /selectedIsToday \? "今日の見立て" : "明日の見立て"/);
-  assert.match(radarPageSource, /\{forecastModeLead\}/);
+test("予報は影響を表示し、体調の記録後に具体的なケアが開く", () => {
+  assert.match(radarPageSource, /<ForecastGauge[\s\S]*?<WeatherInfluences[\s\S]*?<DailyCheckInCard/);
+  assert.doesNotMatch(radarPageSource, /今日の見立て|明日の見立て|getForecastModeLead/);
   assert.doesNotMatch(radarPageSource, /bodySigns\.map|出やすいサイン/);
   assert.doesNotMatch(radarPageSource, /lifestylePlan\.forecast_insight|lifestyleContextChips|foodContextChips/);
   assert.match(radarPageSource, /itemDetail\.focus_ingredients/);

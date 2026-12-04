@@ -18,7 +18,7 @@ test("体質チェックの説明は約5分の共通コピーへ統一する", a
 
   assert.equal(copy.CONSTITUTION_CHECK_DURATION_LABEL, "約5分");
   assert.match(copy.CONSTITUTION_CHECK_INTRO, /ここ3か月ほどの普段の傾向を約5分/);
-  assert.match(copy.CONSTITUTION_CHECK_INTRO, /暮らす・食べる・ほぐす/);
+  assert.match(copy.CONSTITUTION_CHECK_INTRO, /食べる・ほぐす/);
   assert.doesNotMatch(`${home}\n${check}`, /4〜6分|全15〜19問|基本14問/);
   assert.match(check, /途中保存OK/);
 });
@@ -110,16 +110,15 @@ test("出やすいサインは意味が重なる時だけ1〜2件へまとめる
   assert.match(radar, /selectDistinctBodySigns\(\[\.\.\.groundedDetails, weatherSign\], 3\)/);
 });
 
-test("予報カードは警戒度を先に示し、リードとサインを一つの見立てへ統合する", async () => {
+test("予報カードは警戒度、影響要素、気をつけたい時間帯を示す", async () => {
   const radarPage = await source("app/radar/page.js");
   const gauge = await source("app/radar/ForecastGauge.jsx");
   const home = await source("app/HomeClient.jsx");
   const guide = await source("app/guide/GuideClient.jsx");
 
   assert.match(radarPage, /<ForecastGauge/);
-  assert.match(radarPage, /selectedIsToday \? "今日の見立て" : "明日の見立て"/);
-  assert.match(radarPage, />\s*体感と整え方\s*</);
-  assert.match(radarPage, /\{forecastModeLead\}/);
+  assert.match(radarPage, /<ForecastGauge[\s\S]*?<WeatherInfluences/);
+  assert.doesNotMatch(radarPage, /今日の見立て|明日の見立て|体感と整え方|getForecastModeLead/);
   assert.doesNotMatch(radarPage, /showBodySignNumbers|bodySigns\.map|出やすいサイン/);
 
   assert.match(gauge, /体調警戒度/);
