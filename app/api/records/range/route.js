@@ -1,3 +1,4 @@
+import { loadDailyCheckInsRange } from "@/lib/condition/checkInRepo";
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/requireUser";
 import { getRecordsAccess } from "@/lib/records/access";
@@ -25,13 +26,16 @@ export async function GET(req) {
       return NextResponse.json({ error: "range must be 1-370 days" }, { status: 400 });
     }
 
-    const [bundle, access] = await Promise.all([
+    const [bundle, access, checkIns] = await Promise.all([
       loadRecordsRange(user.id, start, end),
       getRecordsAccess(user.id, { userCreatedAt: user.created_at }),
+      loadDailyCheckInsRange(user.id, start, end),
     ]);
+    const checkInByDate = new Map(checkIns.map(row => [row.recorded_on, row]));
     return NextResponse.json({
       data: {
         ...bundle,
+        rows: bundle.rows.map(row => ({ ...row, check_in: checkInByDate.get(row.date) || null })),
         access,
       },
     });

@@ -123,7 +123,7 @@ export async function GET(req, { params }) {
     const profileState = await loadResultProfileState(supabaseServer, authedUser?.id, id);
     // Archived rechecks describe their own answers until explicitly adopted.
     // Only the active result follows the separately editable current symptom.
-    const activeSymptomFocus = data.user_id && profileState.is_current
+    const activeSymptomFocus = data.user_id && profileState.is_current && !computed.recent_symptoms
       ? await getActiveSymptomForUser(data.user_id) || diagnosisSymptomFocus
       : diagnosisSymptomFocus;
 

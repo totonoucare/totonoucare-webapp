@@ -15,6 +15,7 @@ const constitutionCareSource = await readFile(new URL("../lib/diagnosis/v2/careP
 const careSource = await readFile(new URL("../lib/radar_v1/careRules/dailyCareV2.js", import.meta.url), "utf8");
 const workflowSource = await readFile(new URL("../.github/workflows/radar-forecast-snapshots.yml", import.meta.url), "utf8");
 const notificationSource = await readFile(new URL("../lib/push/runRadarNotificationCron.js", import.meta.url), "utf8");
+const weatherInfluencesSource = await readFile(new URL("../components/forecast/WeatherInfluences.jsx", import.meta.url), "utf8");
 const radarPageSource = await readFile(new URL("../app/radar/page.js", import.meta.url), "utf8");
 const radarUtilsSource = await readFile(new URL("../app/radar/utils.js", import.meta.url), "utf8") + await readFile(new URL("../lib/radar_v1/forecastPresentation.js", import.meta.url), "utf8");
 const homeClientSource = await readFile(new URL("../app/HomeClient.jsx", import.meta.url), "utf8") + await readFile(new URL("../components/forecast/HomeForecastStrip.jsx", import.meta.url), "utf8");
@@ -747,48 +748,31 @@ test("today remains morning-fixed and only tomorrow refreshes in the evening", (
   assert.match(notificationSource, /generationSlot: "notification_fallback"/);
 });
 
-test("forecast UI sorts three weather stresses by load and embeds each meaningful peak", () => {
-  assert.match(radarPageSource, />天気ストレス<\/div>/);
-  assert.match(radarPageSource, /grid grid-cols-3 gap-1\.5 min-\[430px\]:gap-2/);
-  assert.match(radarPageSource, /高・中・低の目安/);
+test("forecast UI sorts personal loads and uses the shared primary/other presentation", () => {
+  assert.match(radarPageSource, /<WeatherInfluences groups=\{weatherLoadGroups\}/);
   assert.match(radarPageSource, /Math\.abs\(bLoad - aLoad\)/);
   assert.match(radarPageSource, /a\?\.isPrimary/);
-  assert.match(radarPageSource, /factor\.detailLabel/);
-  assert.match(radarPageSource, /compactPeakLabel/);
-  assert.match(radarPageSource, /IconAttention/);
-  assert.doesNotMatch(radarPageSource, />負荷<\/span>/);
-  assert.match(radarPageSource, /factor\.load >= 0\.34/);
-  assert.match(radarPageSource, /compactPeakLabel\(factor\.peakStart, factor\.peakEnd\)/);
-  assert.match(radarUtilsSource, /temperature: "気温ストレス"/);
-  assert.match(radarUtilsSource, /moisture: "湿度ストレス"/);
-  assert.match(radarUtilsSource, /pressure: "気圧ストレス"/);
-  assert.match(radarUtilsSource, /return "気圧変動"/);
+  assert.match(weatherInfluencesSource, /data-weather-primary/);
+  assert.match(weatherInfluencesSource, /data-weather-others/);
+  assert.match(weatherInfluencesSource, /気になる影響/);
+  assert.match(weatherInfluencesSource, /primary\.detailLabel/);
+  assert.match(weatherInfluencesSource, /formatWeatherInfluenceTime\(primary\.peakStart, primary\.peakEnd\)/);
+  assert.doesNotMatch(weatherInfluencesSource, /loadLevelLabel|高・中・低/);
   assert.match(radarUtilsSource, /isPrimary: item\?\.role === "primary" \|\| group === primaryGroup/);
-  assert.match(radarUtilsSource, /load >= 0\.67 \? "高" : load >= 0\.34 \? "中" : "低"/);
-  assert.match(radarPageSource, /factor\.loadLevelLabel/);
-  assert.match(radarPageSource, /<IconBolt className="h-3 w-3 shrink-0 text-\[#D79A2B\]" \/>/);
-  assert.doesNotMatch(radarPageSource, /WeatherPeakDirectionIcon/);
-  assert.doesNotMatch(radarPageSource, /weatherLoadPeak/);
-  assert.doesNotMatch(radarPageSource, /WEATHER_LOAD_SHORT_LABELS/);
-  assert.doesNotMatch(radarPageSource, /ピーク時間帯/);
-  assert.doesNotMatch(radarPageSource, /天気負荷と注意時間/);
-  assert.doesNotMatch(radarPageSource, /peakPrepItems/);
-  assert.doesNotMatch(radarPageSource, /注意時間の前に/);
-  assert.doesNotMatch(radarPageSource, /factor\.loadPercent/);
-  assert.doesNotMatch(radarPageSource, /天気ストレスと注意時間/);
+  assert.match(radarUtilsSource, /Number\(signal\) >= 1 \? 0\.05 : 0\.34/);
 });
 
-test("weather stress cards keep phenomenon labels at low load and fit narrow screens", () => {
+test("weather presentation retains phenomena internally and distinguishes calm from unknown data", () => {
   assert.doesNotMatch(radarUtilsSource, /気温穏やか|湿度穏やか|気圧穏やか/);
   assert.match(radarUtilsSource, /detailLabel: item/);
   assert.match(radarUtilsSource, /weatherLoadDetailLabel\(\{ group, exact, direction \}\)/);
-  assert.match(radarPageSource, /grid grid-cols-3 gap-1\.5 min-\[430px\]:gap-2/);
-  assert.match(radarPageSource, /min-\[430px\]:flex min-\[430px\]:min-h-\[24px\]/);
-  assert.match(radarPageSource, /max-w-full whitespace-nowrap text-\[11px\]/);
+  assert.match(weatherInfluencesSource, /目立った影響なし/);
+  assert.match(weatherInfluencesSource, /内訳を確認できません/);
+  assert.match(weatherInfluencesSource, /flex-wrap/);
 });
 
 test("absolute temperature cautions sit below weather stresses and stay collapsed by default", () => {
-  const weatherLoadPosition = radarPageSource.indexOf("天気ストレス");
+  const weatherLoadPosition = radarPageSource.indexOf("<WeatherInfluences groups=");
   const cautionPosition = radarPageSource.indexOf("environmentalCautions.map");
   assert.ok(weatherLoadPosition >= 0);
   assert.ok(cautionPosition > weatherLoadPosition);
@@ -806,11 +790,11 @@ test("weather peak language never treats the peak as symptom onset", () => {
   assert.match(forecastReasoningSource, /症状の発生時刻や悪化時刻ではない/);
 });
 
-test("weather peak chips are compact and mark cross-midnight windows explicitly", () => {
-  assert.match(radarPageSource, /endHour < startHour/);
-  assert.match(radarPageSource, /`\$\{startWithUnit\}–翌\$\{endWithUnit\}`/);
-  assert.match(radarPageSource, /showFactorPeak/);
-  assert.match(radarPageSource, /rounded-full bg-\[#FFF7E6\][\s\S]*?compactPeakLabel\(factor\.peakStart, factor\.peakEnd\)/);
+test("weather peak chips use compact valid times and preserve midnight", () => {
+  assert.match(radarUtilsSource, /to\.minutes < from\.minutes/);
+  assert.match(radarUtilsSource, /〜翌/);
+  assert.match(weatherInfluencesSource, /data-weather-time/);
+  assert.match(weatherInfluencesSource, /IconBolt/);
 });
 
 test("weather icons separate temperature state direction and mixed changes", () => {
@@ -826,7 +810,7 @@ test("weather icons separate temperature state direction and mixed changes", () 
   assert.match(weatherIconSource, /physicalDirection === "mixed".*return "pressure_mixed"/s);
   assert.match(radarUtilsSource, /return "temp_shift"/);
   assert.doesNotMatch(radarUtilsSource, /return direction === "down" \? "cold" : "heat"/);
-  assert.match(radarPageSource, /direction=\{factor\.direction\}/);
+  assert.match(weatherInfluencesSource, /direction: primary\.direction/);
   assert.match(homeClientSource, /direction=\{factor\.direction\}/);
   assert.match(homeClientSource, /return "気圧変動"/);
   assert.doesNotMatch(homeClientSource, /気温差/);
@@ -850,7 +834,7 @@ test("constitution guide shares V2 affinities and treats pressure as one slot", 
 });
 
 test("forecast and constitution copy reflect the V2 hierarchy while keeping metaphors concrete", () => {
-  assert.equal((radarPageSource.match(/対策ケア/g) || []).length, 1);
+  assert.match(radarPageSource, /selectedIsToday \? "今日のケア" : "今夜の先回りケア"/);
   assert.match(resultPageSource, /寒さ・暑さへの感じ方、天気への感じやすさ、気・血・水の6つの傾向/);
   assert.doesNotMatch(resultPageSource, /天候の影響がストレートに現れやすくなります/);
   assert.match(radarUtilsSource, /食後の重さが残りやすい日/);

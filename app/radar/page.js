@@ -16,8 +16,9 @@ import WeatherInfluences from "@/components/forecast/WeatherInfluences";
 import ForecastHeaderControls from "@/components/forecast/ForecastHeaderControls";
 import useForecastCareNavigation from "@/components/forecast/useForecastCareNavigation";
 import { getCareMovementImage } from "@/lib/radar_v1/careMovementImages";
-import { GuideBotAvatar } from "@/components/illust/home/HeroGuideBot";
-import { useEffect, useMemo, useRef, useState } from "react";
+import DailyCheckInCard from "@/components/condition/DailyCheckInCard";
+import { dailyCareInputs, getCareRecordLabels } from "@/lib/condition/dailyCareInputs";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import ForecastSavePrompt from "@/components/auth/ForecastSavePrompt";
 import { getTemporaryResult, setTemporaryResult, clearTemporaryResult, temporaryHeaders, temporarySignupHref } from "@/lib/guestExperienceClient";
@@ -41,7 +42,6 @@ import {
   getCoreLabel,
   getSubLabels,
   getMeridianLine,
-  SYMPTOM_LABELS,
 } from "@/lib/diagnosis/v2/labels";
 import { ForecastGauge } from "./ForecastGauge";
 import { buildCareActionKey, buildDisplayedCareItems } from "@/lib/radar_v1/careActionItems";
@@ -65,7 +65,6 @@ import {
   getForecastWeatherLoadGroups,
   getForecastEnvironmentalCautions,
   getForecastModeLabel,
-  getForecastModeLead,
   getForecastTriggerFactors,
   getForecastTriggerKey,
   getHeroDecorClass,
@@ -73,6 +72,7 @@ import {
   getJstTodayTomorrow,
   getLocationDisplayLabel,
   getPointReading,
+  getPointRoleSummary,
   getRiskContext,
   getSectionLabels,
   getTsuboRoleLabel,
@@ -84,39 +84,28 @@ import {
   signalDotClass,
 } from "./utils";
 
-const SYMPTOM_OPTIONS = Object.entries(SYMPTOM_LABELS).map(([value, label]) => ({ value, label }));
-
 function getPolicyIconPath(policyKey) {
   return `/illust/policy/policy-${policyKey}.svg`;
 }
 
 const CARE_DOMAIN_TONES = {
   live: {
-    surface: "bg-[#EAF7F1]",
     softSurface: "bg-[#F4FAF7]",
     ink: "text-[#2F816E]",
     inkSoft: "text-[#2F816E]/70",
     ring: "ring-[#CFE7DE]",
-    marker: "bg-[#66B9A3]",
-    insetShadow: "shadow-[inset_0_2px_8px_rgba(47,129,110,0.06),inset_0_-18px_28px_rgba(255,255,255,0.35)]",
   },
   eat: {
-    surface: "bg-[#FFF5E6]",
     softSurface: "bg-[#FFFBF4]",
     ink: "text-[#A56C18]",
     inkSoft: "text-[#A56C18]/75",
     ring: "ring-[#EED8B4]",
-    marker: "bg-[#E2AE45]",
-    insetShadow: "shadow-[inset_0_2px_8px_rgba(165,108,24,0.06),inset_0_-18px_28px_rgba(255,255,255,0.35)]",
   },
   loosen: {
-    surface: "bg-[#F6EFF8]",
     softSurface: "bg-[#FBF8FC]",
     ink: "text-[#7B6588]",
     inkSoft: "text-[#7B6588]/75",
     ring: "ring-[#E2D6E7]",
-    marker: "bg-[#A78BB3]",
-    insetShadow: "shadow-[inset_0_2px_8px_rgba(123,101,136,0.06),inset_0_-18px_28px_rgba(255,255,255,0.35)]",
   },
 };
 
@@ -143,7 +132,7 @@ function ForecastRecordLink({ onOpenRecords, recorded = false, isToday = false }
           )}
         </span>
         <span>
-          {isToday ? (recorded ? "記録済み ✓" : "今日を記録") : "記録・相談"}
+          {isToday ? (recorded ? "振り返りを見る" : "今日を振り返る") : "記録・相談"}
         </span>
       </button>
   );
@@ -348,12 +337,12 @@ export default function RadarPage() {
   const [selectedPresetKey, setSelectedPresetKey] = useState("");
   const [showLocationEditor, setShowLocationEditor] = useState(false);
   const [locationNotice, setLocationNotice] = useState("");
-  const [showSymptomEditor, setShowSymptomEditor] = useState(false);
-  const [selectedSymptomKey, setSelectedSymptomKey] = useState("");
-  const [savingSymptom, setSavingSymptom] = useState(false);
+  const [checkInState, setCheckInState] = useState(null);
+  const [checkInRetry, setCheckInRetry] = useState(0);
+  const [showCareExplanation, setShowCareExplanation] = useState(false);
 
   const [tab, setTab] = useState("forecast");
-  const [careTab, setCareTab] = useState("");
+  const [careTab, setCareTab] = useState("eat");
   const [dateMode, setDateMode] = useState("today");
   const [selectedTargetDate, setSelectedTargetDate] = useState("");
   const [openingProfileDetail, setOpeningProfileDetail] = useState(false);
@@ -439,7 +428,7 @@ export default function RadarPage() {
     };
   }, []);
 
-  async function authedFetch(path, opts = {}) {
+  const authedFetch = useCallback(async (path, opts = {}) => {
     const { data } = await supabase.auth.getSession();
     const token = data?.session?.access_token;
     if (!token && !guestId) throw new Error("体質チェックからお試しください。");
@@ -461,7 +450,7 @@ export default function RadarPage() {
     const json = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(json?.error || `HTTP ${res.status}`);
     return json;
-  }
+  }, [guestId]);
 
   function parseCoordinateInput(value) {
     if (value === null || value === undefined) return null;
@@ -609,8 +598,8 @@ export default function RadarPage() {
 
       savedLocation = await saveLocationOverrideIfNeeded({ lat, lon, label: locationLabel, method: locationMethod });
       if (savedLocation && requestForecastExplanation && requestSeq === requestSeqRef.current) {
-        // Save the explicit request while the basic forecast is loading.
         void dailyInsight.acceptConsent();
+        setShowCareExplanation(true);
       }
       const shouldForceSnapshot = recompute || locationChanged || !!savedLocation;
       const shouldRefreshBothDates = isLocationRefresh || !!savedLocation;
@@ -940,19 +929,51 @@ export default function RadarPage() {
     };
   }, [session?.access_token]);
 
+  const checkInOwner = session?.user?.id || guestId;
+  const checkInKey = checkInOwner ? `${checkInOwner}|${todayTomorrow.today}` : "";
+  const readyCheckIn = checkInState?.key === checkInKey ? checkInState : null;
+  const checkIn = readyCheckIn?.checkIn || null;
+
+  useEffect(() => {
+    if (!checkInKey || loadingAuth || !forecast?.id) return;
+    const abort = new AbortController();
+    authedFetch("/api/radar/check-in", { signal: abort.signal }).then(({ data }) => {
+      if (abort.signal.aborted) return;
+      setCheckInState({ key: checkInKey, checkIn: data?.check_in || null, recent: data?.recent_symptoms || [] });
+    }).catch(error => {
+      if (abort.signal.aborted) return;
+      setCheckInState({ key: checkInKey, error: error.message });
+    });
+    return () => abort.abort();
+  }, [checkInKey, checkInRetry, loadingAuth, Boolean(forecast?.id), authedFetch]);
+
+  async function saveCheckIn(input) {
+    const { data } = await authedFetch("/api/radar/check-in", {
+      method: "POST",
+      body: JSON.stringify({ ...input, recorded_on: todayTomorrow.today }),
+    });
+    if (!data?.check_in) throw new Error("記録の保存を確認できませんでした。");
+    setCheckInState({ key: checkInKey, checkIn: data.check_in, recent: readyCheckIn?.recent || [] });
+    setSelectedPoint(null);
+    setTsuboExtraOpen(false);
+    setFoodDetailOpen(false);
+    if (!checkIn) trackJourney("care_category_view", { category: careTab });
+    window.requestAnimationFrame(careNavigation.jumpToCare);
+  }
+
   const riskContext = getRiskContext(bundle);
-  const savedSymptomFocus = riskContext?.constitution_context?.symptom_focus || null;
-  const symptomFocus = selectedSymptomKey || savedSymptomFocus || null;
+  const currentCareInputs = useMemo(() => dailyCareInputs(checkIn), [checkIn]);
+  const symptomFocus = currentCareInputs?.primary || null;
   const completedCareKey = `${session?.user?.id}|${activeTargetDate}`;
   const completedCareReady = !session?.access_token || completedCareState?.key === completedCareKey;
   const completedCare = completedCareState?.key === completedCareKey ? completedCareState.actions : null;
-  const comparisonCare = useMemo(() => !selectedIsToday && todayComparisonBundle?.target_date === todayTomorrow.today && todayComparisonBundle?.forecast
+  const comparisonCare = useMemo(() => checkIn && !selectedIsToday && todayComparisonBundle?.target_date === todayTomorrow.today && todayComparisonBundle?.forecast
     ? resolveDisplayedCarePlan({ forecast: todayComparisonBundle.forecast,
         riskContext: getRiskContext(todayComparisonBundle), mode: "today", targetDate: todayTomorrow.today,
-        symptomFocus, completedCare: completedCare || [], lifestyleScene }) : null,
-    [selectedIsToday, todayComparisonBundle, todayTomorrow.today, symptomFocus, completedCare, lifestyleScene]);
+        checkIn, completedCare: completedCare || [], lifestyleScene }) : null,
+    [checkIn, selectedIsToday, todayComparisonBundle, todayTomorrow.today, completedCare, lifestyleScene]);
   const carePlan = useMemo(
-    () => resolveDisplayedCarePlan({
+    () => checkIn ? resolveDisplayedCarePlan({
       lifestyleScene,
       avoidLifestyleIds: comparisonCare?.lifestyle_plan?.step_ids || [],
       avoidLineCareIds: [comparisonCare?.night_tsubo_set?.line_care?.id].filter(Boolean),
@@ -962,9 +983,9 @@ export default function RadarPage() {
       riskContext,
       mode: selectedIsToday ? "today" : "tomorrow",
       targetDate: activeTargetDate,
-      symptomFocus,
-    }),
-    [forecast, bundle?.care_plan, riskContext, selectedIsToday, activeTargetDate, symptomFocus, completedCare, lifestyleScene, comparisonCare],
+      checkIn,
+    }) : null,
+    [checkIn, forecast, bundle?.care_plan, riskContext, selectedIsToday, activeTargetDate, completedCare, lifestyleScene, comparisonCare],
   );
   const activeCareForecast = forecast;
   const tsuboSet = carePlan?.night_tsubo_set || {};
@@ -979,7 +1000,6 @@ export default function RadarPage() {
   const primaryLine = riskContext?.constitution_context?.primary_meridian
     ? getMeridianLine(riskContext.constitution_context.primary_meridian)
     : null;
-  const symptomLabel = symptomFocus ? SYMPTOM_LABELS[symptomFocus] || symptomFocus : null;
 
   const bundleDateMode = useMemo(
     () => inferModeFromSelectedDate(bundle?.target_date) || inferModeFromTargetDate(bundle?.target_date) || dateMode,
@@ -1012,52 +1032,13 @@ export default function RadarPage() {
   const triggerKey = triggerFactors[0]?.key || getForecastTriggerKey(forecast);
   const currentForecastScore =
     forecast?.score_display_0_10 ?? forecast?.score_precise_0_10 ?? forecast?.score_0_10 ?? null;
-  const todayComparisonForecast =
-    todayComparisonBundle?.target_date === todayTomorrow.today
-      ? todayComparisonBundle?.forecast || null
-      : null;
-  const todayComparisonScore =
-    todayComparisonForecast?.score_display_0_10 ??
-    todayComparisonForecast?.score_precise_0_10 ??
-    todayComparisonForecast?.score_0_10 ??
-    null;
   const currentWeatherLoadGroups = useMemo(
     () => getForecastWeatherLoadGroups(forecast),
     [forecast]
   );
-  const todayComparisonWeatherLoadGroups = useMemo(
-    () => getForecastWeatherLoadGroups(todayComparisonForecast),
-    [todayComparisonForecast]
-  );
   const forecastModeLabel = useMemo(
     () => getForecastModeLabel(forecast?.signal ?? 0),
     [forecast?.signal]
-  );
-  const forecastModeLead = useMemo(
-    () => getForecastModeLead(
-      triggerFactors,
-      forecast?.signal ?? 0,
-      displayDateMode,
-      symptomFocus,
-      {
-        currentScore: currentForecastScore,
-        environmentalCautions: getForecastEnvironmentalCautions(forecast),
-        todayScore: todayComparisonScore,
-        currentWeatherGroups: currentWeatherLoadGroups,
-        todayWeatherGroups: todayComparisonWeatherLoadGroups,
-      }
-    ),
-    [
-      triggerFactors,
-      forecast?.signal,
-      forecast,
-      displayDateMode,
-      symptomFocus,
-      currentForecastScore,
-      todayComparisonScore,
-      currentWeatherLoadGroups,
-      todayComparisonWeatherLoadGroups,
-    ]
   );
   const weatherLoadGroups = useMemo(
     () =>
@@ -1096,10 +1077,11 @@ export default function RadarPage() {
       symptomFocus,
     });
   }, [carePlan?.care_theme, activeCareForecast, careTriggerFactors, riskContext, selectedIsToday, symptomFocus]);
-  const careNaviSymptomQuery = symptomFocus ? `&symptom=${encodeURIComponent(symptomFocus)}` : "";
   const pointWarming = carePolicies.policies.some(policy => (policy.key || policy.id || policy) === "nukumeru") && !careTriggerFactors.some(factor => ["heat", "temp_up"].includes(factor.key));
   const buildCareNaviUrl = (category, selectedToolPoint = null) => {
-    const base = `/care-navi?category=${category}&from=forecast&mode=${selectedIsToday ? "today":"tomorrow"}${careNaviSymptomQuery}`;
+    const focus = category === "eat" ? currentCareInputs?.food : symptomFocus;
+    const focusQuery = focus ? `&symptom=${encodeURIComponent(focus)}` : "";
+    const base = `/care-navi?category=${category}&from=forecast&mode=${selectedIsToday ? "today":"tomorrow"}${focusQuery}`;
     if (category === "point") {
       const context = pointToolContext(selectedToolPoint ? [selectedToolPoint] : tsuboPoints, pointWarming);
       const params = new URLSearchParams({ pointCodes:context.codes.join(","), pointLines:context.lineCodes.join(","), pointWarming:context.warming ? "1" : "0" });
@@ -1137,16 +1119,26 @@ export default function RadarPage() {
   const extraTsuboPoints = tsuboPoints.slice(1);
   const foodExamples = safeArray(food.examples);
   const foodActionCards = safeArray(food.action_cards);
-  const primaryFoodCard = foodActionCards.find((card) => card?.primary) || foodActionCards[0] || null;
+  const mealCard = foodActionCards.find(card => card?.key === "choice");
   const primaryFoodCards = foodActionCards.filter((card) => card?.primary || card?.prominent);
-  const visiblePrimaryFoodCards = primaryFoodCards.length ? primaryFoodCards : [primaryFoodCard].filter(Boolean);
+  const visiblePrimaryFoodCards = mealCard
+    ? [mealCard, ...primaryFoodCards.filter(card => card !== mealCard)]
+    : primaryFoodCards.length ? primaryFoodCards : foodActionCards.slice(0, 1);
   const secondaryFoodCards = foodActionCards.filter((card) => !visiblePrimaryFoodCards.includes(card));
   const hasFoodActionCards = foodActionCards.length > 0;
   const lineCare = tsuboSet?.line_care || null;
+  const mealRecordLabels = getCareRecordLabels(checkIn, {
+    symptom: safeArray(mealCard?.proposal?.selection_basis?.evidence).find(entry => entry.source === "symptom" && entry.score > 0)?.key,
+    policies: safeArray(mealCard?.proposal?.care_policies),
+  });
+  const movementRecordLabels = getCareRecordLabels(checkIn, {
+    symptom: lineCare ? lineCare.selection_basis?.symptom : primaryTsubo?.care_selection_basis?.symptom,
+    policies: safeArray(lineCare?.care_policies),
+  });
   const hasFoodDetails = hasFoodActionCards
     ? secondaryFoodCards.length > 0
     : !!food.how_to || !!food.avoid;
-  const careTone = CARE_DOMAIN_TONES[careTab] || CARE_DOMAIN_TONES.live;
+  const careTone = (checkIn && CARE_DOMAIN_TONES[careTab]) || CARE_DOMAIN_TONES.live;
   const careSourceMode = selectedIsToday ? "today" : "tomorrow";
   const displayedCareItems = useMemo(() => buildDisplayedCareItems({
     food,
@@ -1227,13 +1219,11 @@ export default function RadarPage() {
   const dailyInsight = useMimoruInsight({ kind: "forecast", forecast_id: forecast?.id || null,
     mode: careSourceMode, symptom_focus: symptomFocus,
     expected_revision: forecast?.updated_at || forecast?.created_at || null,
+    check_in_revision: checkIn?.recorded_at || null,
     revision: String(forecast?.updated_at || forecast?.created_at || currentForecastScore || "") },
-    Boolean(forecast?.id && completedCareReady && featureAccess?.personalized_forecast_enabled));
+    Boolean(showCareExplanation && forecast?.id && checkIn && completedCareReady
+      && (guestId || featureAccess?.personalized_forecast_enabled)));
   const explanationTargets = useMemo(() => buildCareExplanationTargets({ items: displayedCareItems, food, sourceMode: careSourceMode }), [displayedCareItems, food, careSourceMode]);
-  const forecastQuestionContext = { label: activeTargetDate + "の予報", request: { kind: "forecast", forecast_id: forecast?.id,
-    target_date: activeTargetDate, mode: careSourceMode, symptom_focus: symptomFocus,
-    ...(forecast?.updated_at || forecast?.created_at ? { forecast_revision: forecast.updated_at || forecast.created_at } : {}) } };
-  useEffect(() => { setCareTab(""); }, [symptomFocus]);
   const careNavigation = useForecastCareNavigation({
     activeDate: activeTargetDate,
     ready: Boolean(forecast && !loading && !contentLoading && !needsLocation),
@@ -1293,7 +1283,7 @@ export default function RadarPage() {
   function careQuestionFor(item, { showReason = true } = {}) {
     if (!item) return null;
     return <CareQuestion item={item} forecastId={forecast?.id} forecastRevision={forecast?.updated_at || forecast?.created_at || null} targetDate={activeTargetDate} mode={careSourceMode}
-      symptomFocus={symptomFocus} lifestyleScene={lifestyleScene} reason={showReason ? careReasonFor(item) : ""} />;
+      symptomFocus={symptomFocus} checkInRevision={checkIn?.recorded_at} lifestyleScene={lifestyleScene} reason={showReason ? careReasonFor(item) : ""} />;
   }
 
   function actionButtonFor(item, { compact = false, stopPropagation = false, uncheckedLabel = "", withQuestion = true, showQuestionReason = true } = {}) {
@@ -1329,56 +1319,6 @@ export default function RadarPage() {
   }, [carePlan?.night_tsubo_set?.points, selectedPoint]);
 
 
-  useEffect(() => {
-    if (!savedSymptomFocus) return;
-    setSelectedSymptomKey((current) => current || savedSymptomFocus);
-  }, [savedSymptomFocus]);
-
-  async function handleSaveActiveSymptomFocus() {
-    const nextSymptom = selectedSymptomKey || savedSymptomFocus;
-    if (!nextSymptom || nextSymptom === savedSymptomFocus) {
-      setShowSymptomEditor(false);
-      return;
-    }
-
-    try {
-      setSavingSymptom(true);
-      setError("");
-      setLocationNotice("");
-
-      const { data } = await supabase.auth.getSession();
-      const token = data?.session?.access_token;
-      if (!token) { router.push(temporarySignupHref("/radar")); return; }
-
-      const res = await fetch("/api/profile/active-symptom-focus", {
-        method: "PATCH",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ active_symptom_focus: nextSymptom }),
-        cache: "no-store",
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || json?.ok === false) throw new Error(json?.error || "不調の種類を更新できませんでした。");
-
-      setSelectedSymptomKey(nextSymptom);
-      setShowSymptomEditor(false);
-      await fetchForecast({
-        force: true,
-        recompute: true,
-        targetDate: activeTargetDate,
-        showRefreshNotice: false,
-      });
-      setLocationNotice("今気になる不調を更新し、今日・明日の予報に反映しました。");
-    } catch (e) {
-      setError(e?.message || "不調の種類を更新できませんでした。");
-    } finally {
-      setSavingSymptom(false);
-    }
-  }
-
-
   function selectTargetDate(nextDate) {
     if (locating || savingPreset) return;
     const normalizedDate = normalizeRadarTargetDate(nextDate);
@@ -1396,6 +1336,34 @@ export default function RadarPage() {
     dateLabel={targetDateLabel} onSelect={selectTargetDate} onCare={careNavigation.jumpToCare}
     careAvailable={Boolean(forecast && !loading && !contentLoading && !needsLocation)}
     dateSelectionDisabled={locating || savingPreset} />;
+
+  const lineCareItem = careItemsByKind.get("tsubo_line_care")?.[0];
+  const lineCareExplanation = careExplanationFor(lineCareItem);
+  const carePolicyDetails = (
+    <details className={["rounded-[18px] bg-white text-slate-700 ring-1", careTone.ring].join(" ")}>
+      <summary className="min-h-11 cursor-pointer px-3.5 py-3 text-[13px] font-bold">
+        {selectedIsToday ? "今日のケア方針と解説" : "明日のケア方針と解説"}
+      </summary>
+      <div className="space-y-2 px-3.5 pb-3">
+        <div className="flex flex-wrap gap-2">
+          {safeArray(careTab === "eat" ? food.care_theme?.policies : carePolicies?.policies).map(policy => (
+            <span key={policy.key} title={policy.guide || policy.short}
+              className={["inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-bold ring-1", careTone.ink, careTone.ring].join(" ")}>
+              <img src={getPolicyIconPath(policy.key)} alt="" className="h-5 w-5 shrink-0" loading="lazy" />
+              {policy.label}
+            </span>
+          ))}
+        </div>
+        <p data-mimoru-care-connections className="text-[13px] leading-6">
+          {dailyInsight.data?.care_rationale || (careTab === "eat" ? food.care_theme?.selection_reason : carePlan?.care_theme?.selection_reason)}
+        </p>
+        {!showCareExplanation ? (
+          <button type="button" onClick={() => setShowCareExplanation(true)}
+            className="min-h-11 text-xs font-bold text-[#2F816E] underline underline-offset-4">ケアの解説を見る</button>
+        ) : <InsightPanel insight={dailyInsight} part="forecast" statusOnly />}
+      </div>
+    </details>
+  );
 
   function openLocationEditor() {
     setShowLocationEditor(true);
@@ -1599,8 +1567,6 @@ export default function RadarPage() {
   return (
     <AppShell title="体調予報" headerControls={headerControls} headerRight={locationButton}>
       <TrialWelcomeTrigger />
-      {!session && guestId ? <ForecastSavePrompt resultId={guestId} targetDate={activeTargetDate}
-        ready={Boolean(forecast && !loading && !contentLoading && !needsLocation && !showLocationEditor)} /> : null}
       {isTrialForecast && (
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-[20px] bg-[#EAF7F1] px-4 py-2 ring-1 ring-inset ring-[#CFE7DE]">
           <div>
@@ -1622,90 +1588,6 @@ export default function RadarPage() {
       ) : null}
 
       {locationEditor}
-
-      <ForecastRecordLink
-        recorded={Boolean(activeDateReview)}
-        isToday={selectedIsToday}
-        onOpenRecords={() => router.push(session ? `/records?tab=${selectedIsToday ? "record" : "analysis"}` : temporarySignupHref(`/records?tab=${selectedIsToday ? "record" : "analysis"}`))}
-      />
-
-      <div className="rounded-[20px] bg-white px-4 py-3.5 shadow-sm ring-1 ring-[#D3E1D5]">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="text-[12px] font-black uppercase tracking-[0.18em] text-slate-400">
-              今見ている不調
-            </div>
-            <div className="mt-1 text-[15px] font-black tracking-tight text-slate-900">
-              {symptomLabel || "未設定"}
-            </div>
-            <div className="mt-1 text-[14px] font-bold leading-5 text-slate-500">
-              今気になる不調に切り替えて反映できます。
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedSymptomKey(symptomFocus || "");
-              setShowSymptomEditor(true);
-            }}
-            className="shrink-0 rounded-full bg-[#F2F8F4] px-4 py-2 text-[12px] font-black text-[#2F7668] ring-1 ring-[#CFE0D3] shadow-sm active:scale-95"
-          >
-            変更
-          </button>
-        </div>
-      </div>
-
-      {showSymptomEditor ? (
-        <div data-experience-block className="fixed inset-0 z-[95] grid place-items-end bg-[#101827]/40 px-4 pb-4 backdrop-blur-[2px]">
-          <div className="w-full max-w-[430px] rounded-[28px] border border-[#DCE7DE] bg-white p-5 shadow-[0_24px_72px_rgba(15,23,42,0.24)]">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-sm font-black text-[#101827]">今気になる不調を変更</p>
-                <p className="mt-1 text-xs font-extrabold leading-relaxed text-[#647386]">
-                  体質データはそのままに、予報やトリセツの内容を今見たい不調に合わせて反映し直します。
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowSymptomEditor(false)}
-                aria-label="不調変更を閉じる"
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-50 text-[#9AA7B6] shadow-sm ring-1 ring-[#DCE7DE]"
-              >
-                ×
-              </button>
-            </div>
-
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              {SYMPTOM_OPTIONS.map((option) => {
-                const active = selectedSymptomKey === option.value;
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    onClick={() => setSelectedSymptomKey(option.value)}
-                    className={[
-                      "rounded-[18px] px-3 py-3 text-left text-[13px] font-black leading-5 ring-1 transition active:scale-[0.99]",
-                      active
-                        ? "bg-[#EAF6EF] text-[#24564C] ring-[#9CCBB7] shadow-sm"
-                        : "bg-white text-slate-700 ring-slate-200",
-                    ].join(" ")}
-                  >
-                    {option.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <Button
-              onClick={handleSaveActiveSymptomFocus}
-              disabled={savingSymptom || !selectedSymptomKey}
-              className="mt-5 w-full"
-            >
-              {savingSymptom ? "反映中…" : "この不調で予報に反映する"}
-            </Button>
-          </div>
-        </div>
-      ) : null}
 
       <div className="space-y-6">
           {error && !showLocationEditor ? (
@@ -1831,23 +1713,7 @@ export default function RadarPage() {
                     ) : null}
                   </div>
 
-                  <div className="mx-auto mt-4 max-w-[420px] px-1">
-                    <div className="rounded-[24px] bg-white/30 px-4 py-3.5 ring-1 ring-white/70 shadow-[inset_0_2px_8px_rgba(15,23,42,0.06),inset_0_-18px_28px_rgba(255,255,255,0.20)] backdrop-blur-sm">
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="text-[12px] font-black uppercase tracking-widest text-slate-400">
-                          {selectedIsToday ? "今日の見立て" : "明日の見立て"}
-                        </div>
-                        <span className="rounded-full bg-white px-2.5 py-1 text-[12px] font-black text-slate-500 ring-1 ring-black/5">
-                          体感と整え方
-                        </span>
-                      </div>
 
-                      <div className="mt-2.5 rounded-[18px] bg-white px-3.5 py-3 ring-1 ring-[#E4ECE4]">
-                        {dailyInsight.available ? <InsightPanel insight={dailyInsight} part="forecast" title={`${symptomLabel || "気になる不調"}への備え`} context={forecastQuestionContext} fallback={forecastModeLead} />
-                          : <p className="text-[14px] font-medium leading-7 text-slate-700">{forecastModeLead}</p>}
-                      </div>
-                    </div>
-                  </div>
                 </div>
               </div>
             </div>
@@ -1870,74 +1736,33 @@ export default function RadarPage() {
                   careTone.ring,
                 ].join(" ")}
               >
-                {completedCareReady && careTab === "eat" ? (
+                {checkIn && completedCareReady && careTab === "eat" ? (
                   <IconBowl className="h-8 w-8" />
-                ) : completedCareReady && careTab === "loosen" ? (
+                ) : checkIn && completedCareReady && careTab === "loosen" ? (
                   <IconRipple className="h-8 w-8" />
                 ) : (
                   <IconCare className="h-8 w-8" />
                 )}
               </div>
               <div className="min-w-0 flex-1">
-                <div className={["text-[12px] font-black uppercase tracking-widest", careTone.inkSoft].join(" ")}>
-                  対策ケア
-                </div>
-                <div className="mt-1 text-[21px] font-black tracking-tight text-slate-900">
+                <h2 className="text-[21px] font-black tracking-tight text-slate-900">
                   {selectedIsToday ? "今日のケア" : "今夜の先回りケア"}
-                </div>
+                </h2>
               </div>
             </div>
 
-            <div className="mt-3 flex items-center gap-2 rounded-[18px] bg-[#F4FAF7] p-3" role="status">
-              <GuideBotAvatar mood={checkedCareCount > 0 ? "complete" : "normal"} className="h-12 w-12 shrink-0" />
-              <div className="text-[13px] font-bold leading-5 text-slate-600">
-                <span className="text-[#2F816E]">ミモル　</span>
-                {checkedCareCount > 0 ? `${selectedIsToday ? "今日に向けた" : "明日に向けた"}ケアを${checkedCareCount}件記録したよ。ほかにも気になるケアを見てみてね。`
-                  : dailyInsight.data?.care_invitation || (selectedIsToday ? `${symptomLabel || "今の体調"}をいたわるケアを用意したよ。どれから見てみる？`
-                  : `明日の${symptomLabel || "体調"}に備えて、今夜できるケアを用意したよ。どれから見てみる？`)}
-              </div>
-            </div>
+            <DailyCheckInCard key={checkInKey} checkIn={checkIn}
+              recentSymptoms={readyCheckIn?.recent || []}
+              loading={!readyCheckIn} loadError={readyCheckIn?.error}
+              onReload={() => { setCheckInState(null); setCheckInRetry(value => value + 1); }}
+              onSave={saveCheckIn} tomorrow={!selectedIsToday} />
 
+            {checkIn ? <>
             {careActionError ? (
               <div className="mt-3 rounded-[16px] bg-[#FFF0EC] px-4 py-3 text-[12px] font-bold leading-5 text-[#B75C3E] ring-1 ring-[#F1C8BA]">
                 {careActionError}
               </div>
             ) : null}
-
-            <div
-              className={[
-                "mt-4 rounded-[24px] px-4 py-4 ring-1",
-                careTone.surface,
-                careTone.ring,
-                careTone.insetShadow,
-              ].join(" ")}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div className={["text-[12px] font-black uppercase tracking-widest", careTone.inkSoft].join(" ")}>
-                  {selectedIsToday ? "今日のケア方針" : "明日のケア方針"}
-                </div>
-                <div className={["rounded-full bg-white/80 px-2.5 py-1 text-[12px] font-black text-slate-500 ring-1", careTone.ring].join(" ")}>
-                  {symptomFocus ? "体質 × 天気 × 不調" : "体質 × 天気"}
-                </div>
-              </div>
-
-              <div className="mt-3 flex flex-wrap gap-2">
-                {safeArray(carePolicies?.policies).map((policy) => (
-                  <span
-                    key={policy.key}
-                    className={["inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-2 text-[13px] font-black ring-1 shadow-[0_12px_24px_-18px_rgba(15,23,42,0.24)]", careTone.ink, careTone.ring].join(" ")}
-                    title={policy.guide || policy.short}
-                  >
-                    <img src={getPolicyIconPath(policy.key)} alt="" className="h-6 w-6 shrink-0" loading="lazy" />
-                    {policy.label}
-                  </span>
-                ))}
-              </div>
-
-              <div className="mt-3 text-[14px] font-bold leading-6 text-slate-700">
-                {completedCareReady ? dailyInsight.data?.care_rationale || carePlan?.care_theme?.selection_reason : "ケア方針を確認しています…"}
-              </div>
-            </div>
 
             <div className="mt-4">
               <SegmentedTabs
@@ -1948,7 +1773,7 @@ export default function RadarPage() {
                 value={careTab}
                 onChange={next => { setCareTab(next); trackJourney("care_category_view", { category: next }); }}
               />
-              {!careTab && completedCareReady ? <p className="mt-3 text-[13px] font-bold leading-6 text-[#2F816E]">どのケアから見てみる？ 分野を選んでね。</p> : null}
+              {checkedCareCount > 0 ? <p className="mt-1 text-xs font-bold text-[#426758]" role="status">ケアを{checkedCareCount}件記録しました</p> : null}
               {!completedCareReady ? <p className="mt-3 text-sm text-slate-500" role="status">ケアを準備しています…</p> : null}
             </div>
 
@@ -1959,18 +1784,25 @@ export default function RadarPage() {
                     <div className="inline-flex rounded-full bg-white px-3 py-1 text-[12px] font-black text-[#7B6588] ring-1 ring-[#E2D6E7]">
                       {lineCare.timing_label || (selectedIsToday ? "今日の一手" : "今夜〜明朝の一手")}
                     </div>
-                    <div className="mt-3 text-[17px] font-black tracking-tight text-slate-900">
+                    <h3 className="mt-2 text-[20px] font-black leading-7 tracking-tight text-slate-900">
                       {lineCare.title || "体質ラインを軽くゆるめる"}
-                    </div>
+                    </h3>
+                    {movementRecordLabels.length ? <p className="mt-1.5 text-[12px] font-bold leading-5 text-[#674F76]">
+                      選定に使った記録　{movementRecordLabels.join("・")}
+                    </p> : null}
+                    {lineCareExplanation?.reason || lineCare.reason ? (
+                      <p className="mt-2 text-[12px] leading-5 text-slate-600" data-mimoru-care-reason={lineCareExplanation?.reason ? true : undefined}>
+                        {lineCareExplanation?.reason || lineCare.reason}
+                      </p>
+                    ) : null}
                     <div className="mt-2 text-[14px] font-extrabold leading-6 text-slate-700">
                       {lineCare.label || lineCare.action}
                     </div>
                     <img {...getCareMovementImage(lineCare.id)} alt={`${lineCare.title}の動作図。${lineCare.label || lineCare.action}`} className="mt-3 h-auto w-full rounded-[18px]" loading="lazy" />
-                    {careReasonFor(careItemsByKind.get("tsubo_line_care")?.[0]) ? <p className="mt-2 text-[13px] font-bold leading-6 text-[#7B6588]" data-mimoru-care-reason>{careReasonFor(careItemsByKind.get("tsubo_line_care")?.[0])}</p> : null}
                     <p className="mt-2 text-[12px] leading-6 text-slate-500">{lineCare.guidance_note}</p>
-                    <CareExplanationDetails explanation={careExplanationFor(careItemsByKind.get("tsubo_line_care")?.[0])} title="動作の特徴と加減" />
+                    <CareExplanationDetails explanation={lineCareExplanation} title="動作の特徴と加減" />
                     <div className="mt-3 flex justify-end">
-                      {actionButtonFor(careItemsByKind.get("tsubo_line_care")?.[0], { compact: true, showQuestionReason: false })}
+                      {actionButtonFor(lineCareItem, { compact: true, showQuestionReason: false })}
                     </div>
                   </div>
                 ) : null}
@@ -2007,8 +1839,13 @@ export default function RadarPage() {
                             </div>
                           ) : null}
                         </div>
+                        {!lineCare && movementRecordLabels.length ? (
+                          <p className="mt-1.5 text-[12px] font-bold leading-5 text-[#674F76]">
+                            選定に使った記録　{movementRecordLabels.join("・")}
+                          </p>
+                        ) : null}
                         <div className="mt-2 text-[14px] font-extrabold leading-6 text-slate-700">
-                          {careReasonFor(careItemsByKind.get("tsubo_point")?.[0])}
+                          {careReasonFor(careItemsByKind.get("tsubo_point")?.[0]) || (!lineCare ? getPointRoleSummary(primaryTsubo) : "")}
                         </div>
                       </div>
 
@@ -2035,6 +1872,8 @@ export default function RadarPage() {
                     体質データに合わせたツボを準備しています。
                   </div>
                 )}
+
+                {carePolicyDetails}
 
                 {carePlan?.night_note ? (
                   <div className="rounded-[18px] bg-white px-4 py-3 text-[14px] font-extrabold leading-6 text-slate-600 ring-1 ring-[#E8DFEB] shadow-sm">
@@ -2138,7 +1977,7 @@ export default function RadarPage() {
               <div className="mt-4 space-y-3">
                 <div className="rounded-[24px] bg-[#FFF5E6] px-4 py-4 ring-1 ring-white/70 shadow-[inset_0_2px_8px_rgba(165,108,24,0.06),inset_0_-18px_28px_rgba(255,255,255,0.35)]">
                   {hasFoodActionCards ? (
-                    <div className="mt-4 space-y-2.5">
+                    <div className="space-y-2.5">
                       {visiblePrimaryFoodCards.map((card, idx) => {
                         const marker = card.key === "add" ? "＋"
                           : card.key === "drink" ? "茶"
@@ -2178,7 +2017,7 @@ export default function RadarPage() {
                             </div>
 
                             {card.proposal ? (
-                              <FoodCombinationCard card={card} actions={careItemsByKind.get(`food_${card.key || "card"}_item`) || []} targets={safeArray(card.items).map((_, index) => foodTarget(card, index))} explanation={careExplanationFor(foodTarget(card))} explanationFor={careExplanationFor} renderAction={actionButtonFor} renderQuestion={careQuestionFor} proposalQuestion={careQuestionFor(foodTarget(card), { showReason: false })} />
+                              <FoodCombinationCard card={card} recordLabels={card === mealCard ? mealRecordLabels : null} actions={careItemsByKind.get(`food_${card.key || "card"}_item`) || []} targets={safeArray(card.items).map((_, index) => foodTarget(card, index))} explanation={careExplanationFor(foodTarget(card))} explanationFor={careExplanationFor} renderAction={actionButtonFor} renderQuestion={careQuestionFor} proposalQuestion={careQuestionFor(foodTarget(card), { showReason: false })} />
                             ) : safeArray(card.items).length > 0 ? (
                               <div className="mt-3 space-y-2">
                                 {safeArray(card.items).map((item, itemIdx) => {
@@ -2263,6 +2102,8 @@ export default function RadarPage() {
                       {actionButtonFor(careItemsByKind.get("food_plan")?.[0], { compact: true })}
                     </div>
                   ) : null}
+
+                  <div className="mt-3">{carePolicyDetails}</div>
 
                   {hasFoodDetails ? (
                     <div className="mt-4">
@@ -2393,9 +2234,16 @@ export default function RadarPage() {
                 />
               </div>
             ) : null}
-
-
+            </> : null}
           </Module>
+
+          {!session && guestId ? <ForecastSavePrompt resultId={guestId} targetDate={activeTargetDate} /> : null}
+
+          <ForecastRecordLink
+            recorded={Boolean(activeDateReview)}
+            isToday={selectedIsToday}
+            onOpenRecords={() => router.push(session ? `/records?tab=${selectedIsToday ? "record" : "analysis"}` : temporarySignupHref(`/records?tab=${selectedIsToday ? "record" : "analysis"}`))}
+          />
 
           <div data-personal-care-shop>
             <CareSetNaviBridge
@@ -2447,17 +2295,6 @@ export default function RadarPage() {
                 </div>
 
                 <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {symptomLabel ? (
-                    <div className="rounded-[16px] bg-white/90 px-4 py-3 ring-1 ring-[#CFE0D3] shadow-sm">
-                      <div className="text-[12px] font-black uppercase tracking-widest text-slate-400">
-                        お困りの不調
-                      </div>
-                      <div className="mt-1 text-[14px] font-black tracking-tight text-slate-900">
-                        {symptomLabel}
-                      </div>
-                    </div>
-                  ) : null}
-
                   {primaryLine ? (
                     <div className="rounded-[16px] bg-white/90 px-4 py-3 ring-1 ring-[#CFE0D3] shadow-sm">
                       <div className="text-[12px] font-black uppercase tracking-widest text-slate-400">

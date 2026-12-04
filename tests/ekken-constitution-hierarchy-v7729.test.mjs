@@ -7,7 +7,7 @@ const importSource = async (relativePath) => {
   return import(`data:text/javascript;base64,${Buffer.from(source).toString("base64")}`);
 };
 
-const scoring = await importSource("../lib/diagnosis/v2/scoring.js");
+const scoring = await import("../lib/diagnosis/v2/scoring.js");
 const reasoning = await importSource("../lib/records/constitutionReasoning.js");
 const promptSource = await readFile(new URL("../lib/records/aiPrompts.js", import.meta.url), "utf8");
 const contextSource = await readFile(new URL("../lib/records/aiContext.js", import.meta.url), "utf8");
@@ -88,16 +88,16 @@ test("the AI context includes all six patterns and Japanese meridian names", () 
 });
 
 test("live support knows the constitution hierarchy without forcing a fixed reasoning script", () => {
-  assert.match(promptSource, /コアタイプは、アクセル／ブレーキと余力を組み合わせた最上位結果/);
-  assert.match(promptSource, /全6要素と寒熱の連続値/);
-  assert.match(promptSource, /環境感受性、不調フォーカス、任意の体のラインは採点へ混ぜず/);
-  assert.match(promptSource, /全項目を順番に説明したり、チェックリストを埋めたりする必要はない/);
-  assert.match(promptSource, /日本語の会話へ不要な英単語を混ぜない/);
+  assert.match(promptSource, /動物タイプから全体像と余力/);
+  assert.match(promptSource, /全6要素と寒熱/);
+  assert.match(promptSource, /環境への感受性と体のラインを具体的な備えへつなぐ/);
+  assert.match(promptSource, /相談に関係する材料を選んで考える/);
+  assert.match(promptSource, /温かく自然な日本語/);
   assert.doesNotMatch(promptSource, /漢方、食養生、暮らす、ほぐすの回答では、候補やケアを出す前に/);
 });
 
 test("prompt versions change so saved outputs do not reuse the old constitution interpretation", () => {
-  assert.match(liveRoute, /records_live_support_v20_care_provenance_complete_2026-09-05/);
-  assert.match(periodRoute, /records_chat_v20_care_provenance_complete_2026-09-05/);
+  assert.match(liveRoute, /records_live_support_v24_care_links_low_2026-11-12/);
+  assert.match(periodRoute, /records_chat_v21_care_links_low_2026-11-12/);
   assert.match(analysisRoute, /records_analysis_v20_forecast_coherence_2026-09-11/);
 });

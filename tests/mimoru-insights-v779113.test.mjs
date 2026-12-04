@@ -20,6 +20,8 @@ const {addDaysYmd}=await runner.load('lib/records/analysis.js');
 const {buildCareExplanationTargets}=await runner.load('lib/radar_v1/careExplanationTargets.js');
 const {buildResultCareExample}=await runner.load('lib/diagnosis/v2/resultCareExample.js');
 const careCopy=item_key=>({item_key,reason:'本人の不調に合う狙い。',theory:'選ばれたケアの理論。',guidance:'取り入れる加減。',check:'前後の体感。'});
+const {dailyCareInputs}=await runner.load('lib/condition/dailyCareInputs.js');
+const {DAILY_MOODS,symptomDescriptions}=await runner.load('lib/condition/symptoms.js');
 const {scoreDiagnosis}=await runner.load('lib/diagnosis/v2/scoring.js');
 const {getQuestions}=await runner.load('lib/diagnosis/v2/questions.js');
 const {validateDiagnosisAnswers}=await runner.load('lib/diagnosis/v2/validateAnswers.js');
@@ -38,7 +40,7 @@ function dbRows(rows) {
 
 const profile={...runner.profiles[2].constitution,symptom_focus:'headache'};
 async function subjects(db,opts={}){return injected('lib/mimoru/subjects.js',{
- supabaseServer:db,loadRecordsProfile:async()=>opts.profile||profile,loadRecentCompletedCare:async()=>opts.completed||[],
+ supabaseServer:db,dailyCareInputs,DAILY_MOODS,symptomDescriptions,loadDailyCheckIn:async()=>opts.checkIn||null,loadRecordsProfile:async()=>opts.profile||profile,loadRecentCompletedCare:async()=>opts.completed||[],
  buildMimoruProfileContext,buildForecastReasoningContext,...affinity,scoreDiagnosis,validateDiagnosisAnswers,
  loadResultProfileState:async()=>({is_current:opts.current!==false}),hasValidGuestToken:async()=>opts.guestTokenValid===true,SYMPTOM_LABELS,...ui,buildDisplayedCareItems,buildCareExplanationItems,buildResultCareExplanationInput,buildCareExplanationTargets,buildResultCareExample,addDaysYmd,jstDateString:()=>today,
 },['constitutionInput','normalizeInsightProfile','loadProfileConstitutionInput','loadResultSubject','loadForecastSubject']);}
@@ -302,8 +304,9 @@ test('member forecast permission is stored separately in scope and cannot author
 
 test('check submission persists the explicit result request and the owned result reads it back', async () => {
   const { completeConstitutionCheck } = await runner.load('lib/completeConstitutionCheck.js');
-  const answers = {};
+  const answers = { recent_symptoms: ["headache_pulsing", "sleep_onset"] };
   for (const question of getQuestions(answers)) {
+    if (question.type === "symptom_groups") continue;
     answers[question.key] = question.type === 'multi' ? [question.options[0].value] : question.options[0].value;
   }
   for (const question of getQuestions(answers)) {
@@ -335,8 +338,11 @@ test('check submission persists the explicit result request and the owned result
     saved.user_id = U;
     const member = await subjects(db, { current: false });
     assert.equal((await member.loadResultSubject({ req: {}, user, eventId: id })).resultExplanationRequested, requested);
-    const changedSymptom = await subjects(db, { profile: { symptom_focus: answers.symptom_focus === 'sleep' ? 'fatigue' : 'sleep' } });
-    assert.equal((await changedSymptom.loadResultSubject({ req: {}, user, eventId: id })).resultExplanationRequested, false);
+    const reloaded = await subjects(db, { profile: { symptom_focus: 'mood' } });
+    const activeResult = await reloaded.loadResultSubject({ req: {}, user, eventId: id });
+    assert.equal(activeResult.resultExplanationRequested, requested);
+    assert.equal(activeResult.profile.symptom_focus, 'headache');
+    assert.deepEqual(activeResult.base.constitution.recent_symptoms, ["頭痛（ズキンズキンと脈打つ）", "睡眠の悩み（寝つきにくい）"]);
   }
 });
 
@@ -381,6 +387,7 @@ test('36 result/forecast base inputs share the same saved-check date and exact i
  for(const data of runner.profiles) for(const symptom_focus of Object.keys(SYMPTOM_LABELS)){
   const answers={...data.answer,symptom_focus};
   for(const q of getQuestions(answers)){
+   if(q.type==="symptom_groups")continue; // This fixture covers results saved with the previous single selection.
    const allowed=q.options.map(x=>x.value);
    if(q.type==='multi'&&(!answers[q.key]?.length||answers[q.key].some(x=>!allowed.includes(x))))answers[q.key]=[allowed.includes('none')?'none':allowed[0]];
    else if(q.type!=='multi'&&!allowed.includes(answers[q.key]))answers[q.key]=allowed[0];

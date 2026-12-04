@@ -1,3 +1,4 @@
+import { loadDailyCheckIn } from "@/lib/condition/checkInRepo";
 import { aggregateActionTiming } from "@/lib/records/analysis";
 import { loadRecentCompletedCare } from "@/lib/records/server";
 import { NextResponse } from "next/server";
@@ -125,7 +126,7 @@ async function findForecast(userId, targetDate) {
   return data?.[0] || null;
 }
 
-function buildSavedDisplayedCare(forecast, profile, targetDate, completedCare) {
+function buildSavedDisplayedCare(forecast, profile, targetDate, completedCare, checkIn) {
   const riskContext = forecast?.computed?.radar_plan_meta?.risk_context || null;
   if (!forecast || !riskContext) return null;
   try {
@@ -137,6 +138,7 @@ function buildSavedDisplayedCare(forecast, profile, targetDate, completedCare) {
       mode: "today",
       targetDate,
       symptomFocus,
+      checkIn,
     });
     return buildDisplayedCareSnapshot({
       carePlan,
@@ -205,10 +207,11 @@ export async function GET(req) {
     const targetDate = normalizeDate(new URL(req.url).searchParams.get("date"));
     if (!targetDate) return NextResponse.json({ error: "date invalid" }, { status: 400 });
 
-    const [reviewResult, currentForecast, careActionResult] = await Promise.all([
+    const [reviewResult, currentForecast, careActionResult, checkIn] = await Promise.all([
       findLatestReview(user.id, targetDate),
       findForecast(user.id, targetDate),
       loadCareActionsForDate(user.id, targetDate),
+      loadDailyCheckIn(user.id, targetDate),
     ]);
     const review = responseReview(reviewResult.row, careActionResult.actions);
     const forecast = review?.forecast_snapshot || (currentForecast ? snapshotFromForecast(currentForecast, "current_forecast") : null);
@@ -216,6 +219,7 @@ export async function GET(req) {
       data: {
         date: targetDate,
         review,
+        check_in: checkIn,
         forecast,
         care_actions: careActionResult.actions,
         schema_ready: reviewResult.schemaReady,
@@ -282,7 +286,7 @@ export async function POST(req) {
     const note = typeof body?.note === "string" ? body.note.trim().slice(0, 500) : "";
     // Legacy clients must not overwrite all actions through a daily review.
     if (sameDayTiming) return NextResponse.json({ error: "ケアごとの時間を記録できるよう、画面を更新してください", code: "individual_timing_required" }, { status: 409 });
-    const [existingResult, currentForecast, careActionResult, profile, completedCare] = await Promise.all([
+    const [existingResult, currentForecast, careActionResult, profile, completedCare, checkIn] = await Promise.all([
       findLatestReview(user.id, targetDate),
       findForecast(user.id, targetDate),
       loadCareActionsForDate(user.id, targetDate),
@@ -291,6 +295,7 @@ export async function POST(req) {
         return null;
       }),
       loadRecentCompletedCare(user.id, targetDate),
+      loadDailyCheckIn(user.id, targetDate),
     ]);
     if (!existingResult.integrityReady) {
       return NextResponse.json(
@@ -319,7 +324,7 @@ export async function POST(req) {
       || (currentForecast ? snapshotFromForecast(currentForecast, "record_save") : null);
     const savedDisplayedCare = existingSnapshot?.displayed_care
       || (shouldCaptureDisplayedCare
-        ? buildSavedDisplayedCare(currentForecast, profile, targetDate, completedCare)
+        ? buildSavedDisplayedCare(currentForecast, profile, targetDate, completedCare, checkIn)
         : null);
     const snapshot = baseSnapshot && savedDisplayedCare
       ? { ...baseSnapshot, displayed_care: savedDisplayedCare }

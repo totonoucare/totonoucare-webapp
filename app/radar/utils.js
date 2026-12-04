@@ -6,6 +6,8 @@ export { getHeroPanelClass, getHeroDecorClass, signalBadgeClass, signalDotClass 
 import { flattenRadarLocationPresets } from "@/lib/radar_v1/locationPresets";
 import { getLifestylePlan as getLifestylePlanFromRules } from "@/lib/radar_v1/careRules/lifestyleRules";
 import { buildTodayCarePlanCore } from "@/lib/radar_v1/careRules/todayCarePlan";
+import { buildTodayTsuboPoints } from "@/lib/radar_v1/careRules/todayTsuboRules";
+import { dailyCareInputs } from "@/lib/condition/dailyCareInputs";
 import { buildDailyCareTheme, enhanceDailyCarePlan } from "@/lib/radar_v1/careRules/dailyCareV2";
 import {
   buildGroundedBodySignDetails,
@@ -285,15 +287,15 @@ export const MATCH_TAG_LABELS = {
   "ラインケア": "動きの負担に向くケア",
 
   // 今日タブのルール選定で使う内部キーを、ユーザー向けの言葉に変換する
-  fatigue: "今見ている不調：だるさ・疲労",
-  sleep: "今見ている不調：睡眠",
-  digestion: "今見ている不調：胃腸の調子",
-  neck_shoulder: "今見ている不調：首肩のつらさ",
-  low_back_pain: "今見ている不調：腰のつらさ",
-  swelling: "今見ている不調：むくみ",
-  headache: "今見ている不調：頭痛",
-  dizziness: "今見ている不調：めまい",
-  mood: "今見ている不調：気分の浮き沈み",
+  fatigue: "記録した不調：だるさ・疲労",
+  sleep: "記録した不調：睡眠",
+  digestion: "記録した不調：胃腸の調子",
+  neck_shoulder: "記録した不調：首肩のつらさ",
+  low_back_pain: "記録した不調：腰のつらさ",
+  swelling: "記録した不調：むくみ",
+  headache: "記録した不調：頭痛",
+  dizziness: "記録した不調：めまい",
+  mood: "記録した不調：気分の浮き沈み",
   pressure_down: "天気の影響：低気圧",
   pressure_up: "天気の影響：気圧上昇",
   temp_shift: "天気の影響：寒暖差",
@@ -2274,13 +2276,20 @@ export function resolveDisplayedCarePlan({
   mode = "today",
   targetDate = null,
   symptomFocus = null,
+  checkIn = null,
 } = {}) {
   if (!forecast) return null;
   const displayMode = mode === "tomorrow" ? "tomorrow" : "today";
-  const completeRiskContext = riskContext || getRiskContext({ forecast });
-  const resolvedSymptomFocus =
-    symptomFocus || completeRiskContext?.constitution_context?.symptom_focus || null;
-  const baseCarePlan = displayMode === "today"
+  const currentContext = riskContext || getRiskContext({ forecast });
+  const dailyInputs = dailyCareInputs(checkIn);
+  const resolvedSymptomFocus = dailyInputs
+    ? dailyInputs.movement
+    : symptomFocus || currentContext?.constitution_context?.symptom_focus || null;
+  const completeRiskContext = dailyInputs ? {
+    ...currentContext,
+    constitution_context: { ...currentContext?.constitution_context, symptom_focus: resolvedSymptomFocus },
+  } : currentContext;
+  let baseCarePlan = displayMode === "today"
     ? buildTodayCarePlan({
         forecast,
         riskContext: completeRiskContext,
@@ -2288,6 +2297,32 @@ export function resolveDisplayedCarePlan({
         completedCare,
       })
     : storedCarePlan;
+
+  if (dailyInputs && displayMode === "tomorrow") {
+    const [primary, secondary] = getForecastTriggerFactors(forecast);
+    const constitution = completeRiskContext.constitution_context;
+    baseCarePlan = {
+      ...storedCarePlan,
+      night_tsubo_set: {
+        ...storedCarePlan?.night_tsubo_set,
+        title: "今夜の先回りに使えるツボ",
+        lead: "今日の記録と明日の予報をもとに、今夜使える場所を選びました。",
+        points: buildTodayTsuboPoints({
+          symptomFocus: resolvedSymptomFocus,
+          triggerKey: primary?.careKey || getLegacyCareTriggerKey(primary?.key || getForecastTriggerKey(forecast), completeRiskContext),
+          fallbackTriggerKey: secondary?.careKey || null,
+          signal: forecast.signal,
+          primaryMeridian: constitution.primary_meridian,
+          secondaryMeridian: constitution.secondary_meridian,
+          subLabels: constitution.sub_labels,
+          coreCode: constitution.core_code,
+          targetDate: targetDate || forecast.target_date,
+          completedCare,
+          mode: displayMode,
+        }),
+      },
+    };
+  }
 
   return enhanceDailyCarePlan({
     completedCare,
@@ -2300,9 +2335,9 @@ export function resolveDisplayedCarePlan({
     mode: displayMode,
     targetDate: targetDate || forecast?.target_date || null,
     symptomFocus: resolvedSymptomFocus,
+    dailyInputs,
   });
 }
-
 
 export const FLAT_PRESETS = flattenRadarLocationPresets();
 

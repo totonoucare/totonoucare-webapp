@@ -2,17 +2,20 @@ import { createElement as h } from "react";
 import CareExplanationDetails from "@/components/mimoru/CareExplanationDetails";
 
 // A pair is a proposal; the existing action controls record each ingredient.
-export default function FoodCombinationCard({ card, actions = [], targets = actions, explanation = null, explanationFor, renderAction, renderQuestion, proposalQuestion = null }) {
+export default function FoodCombinationCard({ card, actions = [], targets = actions, recordLabels = null, explanation = null, explanationFor, renderAction, renderQuestion, proposalQuestion = null }) {
   const proposal = card.proposal;
   if (!proposal) return null;
   const actionFor = index => actions.find(item => item.meta?.order === index + 1) || (actions.some(item => item.meta?.order) ? null : actions[index]);
   const names = proposal.focus_ingredients || card.items || [];
+  const ingredients = names.join(" ＋ ");
+  const reason = explanation?.reason || (recordLabels ? proposal.public_reason : null);
   return h("div", { className: "mt-3 rounded-[18px] bg-[#FFF5E6] p-3.5 ring-1 ring-[#F1E5D1]" },
-    h("h3", { className: "text-[17px] font-black leading-7 text-slate-800" }, names.join(" ＋ ")),
-    explanation?.reason ? h("p", { className: "mt-2 text-[12px] font-medium leading-6 text-slate-600", "data-mimoru-care-reason": true }, explanation.reason) : null,
-    h("div", { className: "mt-3 border-l-2 border-[#E8C990] pl-3" },
-      h("div", { className: "text-[11px] font-bold text-[#9A6B20]" }, "料理の一例"),
-      h("div", { className: "mt-1 text-[14px] font-bold leading-6 text-slate-800" }, proposal.meal_example),
+    h("h3", { className: "text-[20px] font-black leading-7 text-slate-900" }, proposal.meal_example || ingredients),
+    recordLabels?.length ? h("p", { className: "mt-1.5 text-[12px] font-bold leading-5 text-[#825816]" },
+      "選定に使った記録　", recordLabels.join("・")) : null,
+    reason ? h("p", { className: "mt-2 text-[12px] font-medium leading-6 text-slate-600", "data-mimoru-care-reason": explanation?.reason ? true : undefined }, reason) : null,
+    h("div", { className: "mt-2 border-l-2 border-[#E8C990] pl-3" },
+      proposal.meal_example && ingredients ? h("p", { className: "text-[12px] font-bold leading-5 text-slate-700" }, ingredients) : null,
       proposal.preparation ? h("p", { className: "mt-1 text-[12px] font-medium leading-6 text-slate-600" }, proposal.preparation) : null,
       proposal.additional_foods?.length ? h("p", { className: "mt-1 text-[11px] font-medium leading-5 text-slate-500" }, `一緒に使うもの：${proposal.additional_foods.join("・")}`) : null,
     ),

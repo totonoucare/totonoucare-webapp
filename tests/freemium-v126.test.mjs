@@ -21,7 +21,7 @@ function guestDb({owner=null,expired=false,claimed=null,error=null}={}) {
  };}};
 }
 async function guestApi(db, valid=true, overrides={}) {
- return injected('lib/guestExperienceServer.js', {createHash,supabaseServer:db,hasValidGuestToken:async()=>valid,flattenRadarLocationPresets,
+ return injected('lib/guestExperienceServer.js', {createHash,supabaseServer:db,guestDailyCheckIn:(guest,date)=>guest.state.daily_check_in?.recorded_on===date?guest.state.daily_check_in:null,hasValidGuestToken:async()=>valid,flattenRadarLocationPresets,
   RECORDS_AI_CONSENT_VERSION:'test', FORECAST_AI_CONSENT_VERSION:'forecast-only', nowJstParts:()=>({isoDate:'2026-11-17'}),toJstISODate:d=>new Date(d.getTime()+9*3600000).toISOString().slice(0,10),
   ...overrides}, ['requireGuestExperience','guestForecastId','currentGuestDates','guestConsentIsActive','guestAiConsentVersion','setGuestConsent','guestForecast','guestForecastSubject']);
 }
@@ -91,7 +91,8 @@ function guestForecastDb() {
 
 test('Tokyo trial uses the guest profile and supports both days and AI context before saving a region', async () => {
  const profile = {core_code: 'accel_batt_small', symptom_focus: 'fatigue'};
- const guest = {id: ID, state: {location: null}};
+ const checkIn = {recorded_on: '2026-11-17', recorded_at: '2026-11-17T12:00:00+09:00', symptoms: ['none'], moods: ['steady']};
+ const guest = {id: ID, state: {location: null, daily_check_in:checkIn}};
  const weatherCalls = [];
  const api = await guestApi(guestForecastDb(), true, {
   loadResultSubject: async () => ({profile, base: {}}),
@@ -113,6 +114,7 @@ test('Tokyo trial uses the guest profile and supports both days and AI context b
  const subject = await api.guestForecastSubject({}, guest, {mode: 'tomorrow', forecast_id: next.forecast.id});
  assert.equal(subject.forecast.site, '東京');
  assert.equal(subject.todayForecast.site, '東京');
+ assert.equal(subject.checkIn, checkIn);
 });
 
 test('an in-flight Tokyo trial cannot replace a saved region forecast for the same day', async () => {

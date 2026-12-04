@@ -4,7 +4,7 @@ import { useMimoru } from "./MimoruProvider";
 import { GuideBotAvatar } from "@/components/illust/home/HeroGuideBot";
 import { trackJourney } from "@/lib/journeyClient";
 
-export const FORECAST_AI_NOTICE = "予報とケアの解説には、体質の傾向・不調・天気・提案するケアの情報をOpenAIに送ります。";
+export const FORECAST_AI_NOTICE = "予報とケアの解説には、体質の傾向・記録した不調や気分・天気・提案するケアの情報をOpenAIに送ります。";
 
 export function useMimoruInsight(request, enabled = true) {
   const mimoru = useMimoru();
@@ -104,7 +104,7 @@ export default function InsightPanel({ insight, part = "overview", title, contex
     return () => observer.disconnect();
   }, [data, part, statusOnly]);
   if (!insight?.available) return null;
-  if (statusOnly && data) return null;
+  if (statusOnly && data && !(part === "forecast" && insight.forecastOnly)) return null;
   return <section ref={ref} className="text-left" data-mimoru-insight={part}>
     {!statusOnly ? <div className="mb-2 flex min-w-0 items-center gap-2"><GuideBotAvatar mood={insight.loading ? "thinking" : "insight"} className="h-9 w-9 shrink-0" />
       <h3 className="min-w-0 text-[14px] font-black leading-6 text-[#24564C]">{title}</h3></div> : null}
@@ -117,13 +117,13 @@ export default function InsightPanel({ insight, part = "overview", title, contex
       </div>
       : insight.code === "ai_consent_required" ? <div className="text-[12px] leading-6 text-slate-600">
         体質・選んだ不調・天気・ケアの情報をOpenAIに送り、関連の見立てを説明します。
-        氏名・メール・住所・体質チェックの生回答は自動送信しません。相談時の入力や記録メモは送信対象です。
+        氏名・メール・住所・体質チェックの全回答は自動送信しません。相談時の入力や記録メモは送信対象です。
         <button type="button" onClick={insight.acceptConsent} className="mt-2 block min-h-11 rounded-xl bg-[#349B83] px-4 py-2.5 font-bold text-white">共有内容を確認してAI解説を見る</button>
       </div>
       : insight.error ? <div className="text-[12px] leading-6 text-slate-500" role="status">{insight.error}
         <button type="button" onClick={insight.retry} className="ml-2 min-h-10 font-bold text-[#2F816E] underline underline-offset-2">もう一度試す</button></div>
       : data ? <>
-        {text ? <p className="whitespace-pre-wrap text-[14px] font-medium leading-7 text-slate-700">{text}</p> : null}
+        {text && !statusOnly ? <p className="whitespace-pre-wrap text-[14px] font-medium leading-7 text-slate-700">{text}</p> : null}
         {children}
         {context ? <button type="button" onClick={() => m.openChat({ context, prompt: "この見立てについて、もう少し詳しく教えて。" })}
           className="mt-3 min-h-10 text-[12px] font-bold text-[#2F816E] underline underline-offset-4">この見立てについて質問する</button> : null}

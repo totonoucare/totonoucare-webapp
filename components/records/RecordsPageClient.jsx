@@ -1,5 +1,6 @@
 "use client";
 
+import { DAILY_MOODS, symptomDescriptions } from "@/lib/condition/symptoms";
 import {experienceSignal} from '@/lib/experience/client';
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -481,6 +482,17 @@ export default function RecordsPageClient({
               <div className="text-[13px] font-black text-[#A56C18]">記録のAI分析は月額580円です</div>
               <div className="mt-1 text-[12px] font-bold leading-5 text-slate-500">記録機能を読み込めませんでした。ページを読み直してお試しください。</div>
             </div>
+          ) : null}
+          {selectedRow?.date === selectedDate && selectedRow.check_in ? (
+            <section className="rounded-[20px] bg-white px-4 py-3 ring-1 ring-[#DCE8DD]" aria-label="記録した不調と気分">
+              <h2 className="text-sm font-black text-[#24564C]">記録した不調と気分</h2>
+              <p className="mt-1 text-sm leading-6 text-slate-700">
+                {[
+                  ...(selectedRow.check_in.symptoms.includes("none") ? ["不調は特になし"] : symptomDescriptions(selectedRow.check_in.symptoms)),
+                  ...DAILY_MOODS.filter(([key]) => selectedRow.check_in.moods.includes(key)).map(([, label]) => label),
+                ].join("・")}
+              </p>
+            </section>
           ) : null}
           <DailyRecordCard
             date={selectedDate}
