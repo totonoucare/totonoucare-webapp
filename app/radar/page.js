@@ -202,11 +202,6 @@ function normalizeRadarTargetDate(date) {
   return date === today ? today : tomorrow;
 }
 
-function sameForecastLocation(first, second) {
-  return first?.location_source === second?.location_source &&
-    first?.location?.lat === second?.location?.lat && first?.location?.lon === second?.location?.lon;
-}
-
 function RadarContentLoadingCards({ mode = "today", kind = "forecast" }) {
   const isLocationRefresh = kind === "location";
   const title = isLocationRefresh
@@ -299,7 +294,6 @@ export default function RadarPage() {
   const isTrialForecast = !session && bundle?.location_source === "trial_tokyo";
   useEffect(() => { if (session?.user?.id && bundle) trackFunnel("radar_view"); }, [session?.user?.id, bundle]);
   const lifestyleScene = "general";
-  const [todayComparisonBundle, setTodayComparisonBundle] = useState(null);
   const [error, setError] = useState("");
 
   const [needsLocation, setNeedsLocation] = useState(false);
@@ -584,21 +578,17 @@ export default function RadarPage() {
       if (requestSeq !== requestSeqRef.current) return;
 
       let siblingRefreshFailed = false;
-      let siblingJson = null;
-      const needsTodayComparison =
-        targetDate === tomorrow &&
-        (shouldRefreshBothDates || todayComparisonBundle?.target_date !== today || !sameForecastLocation(todayComparisonBundle, json));
-      if (shouldRefreshBothDates || needsTodayComparison) {
+      if (shouldRefreshBothDates) {
         const siblingTargetDate = targetDate === today ? tomorrow : today;
         if (siblingTargetDate && siblingTargetDate !== targetDate) {
           try {
-            siblingJson = await requestForecastSnapshot({
+            await requestForecastSnapshot({
               token,
               targetDate: siblingTargetDate,
-              forceSnapshot: shouldRefreshBothDates,
+              forceSnapshot: true,
             });
           } catch (siblingError) {
-            siblingRefreshFailed = shouldRefreshBothDates;
+            siblingRefreshFailed = true;
             console.error("refresh sibling radar forecast failed:", siblingError);
           }
         }
@@ -609,13 +599,6 @@ export default function RadarPage() {
       setNeedsLocation(false);
       setBundle(json);
       if (savedLocation) setShowLocationEditor(false);
-      if (json?.target_date === today) {
-        setTodayComparisonBundle(json);
-      } else if (siblingJson?.target_date === today && sameForecastLocation(siblingJson, json)) {
-        setTodayComparisonBundle(siblingJson);
-      } else if (needsTodayComparison) {
-        setTodayComparisonBundle(null);
-      }
 
       // 旧ケア補完APIは呼ばず、共通の見立てはuseMimoruInsightで取得する。
 
@@ -664,7 +647,6 @@ export default function RadarPage() {
     if (featureAccess?.personalized_forecast_enabled === false) {
       setLoading(false);
       setBundle(null);
-      setTodayComparisonBundle(null);
       return;
     }
     const { today } = getJstTodayTomorrow();
@@ -903,10 +885,10 @@ export default function RadarPage() {
   const checkInOwner = session?.user?.id || guestId;
   const checkInKey = checkInOwner ? `${checkInOwner}|${todayTomorrow.today}` : "";
   const readyCheckIn = checkInState?.key === checkInKey ? checkInState : null;
-  const checkIn = readyCheckIn?.checkIn || null;
+  const checkIn = selectedIsToday ? readyCheckIn?.checkIn || null : null;
 
   useEffect(() => {
-    if (!checkInKey || loadingAuth || !forecast?.id) return;
+    if (!selectedIsToday || !checkInKey || loadingAuth || !forecast?.id) return;
     const abort = new AbortController();
     authedFetch("/api/radar/check-in", { signal: abort.signal }).then(({ data }) => {
       if (abort.signal.aborted) return;
@@ -921,7 +903,7 @@ export default function RadarPage() {
       setCheckInState({ key: checkInKey, error: error.message });
     });
     return () => abort.abort();
-  }, [checkInKey, checkInRetry, loadingAuth, Boolean(forecast?.id), authedFetch]);
+  }, [selectedIsToday, checkInKey, checkInRetry, loadingAuth, Boolean(forecast?.id), authedFetch]);
 
   async function saveCheckIn(input) {
     const { data } = await authedFetch("/api/radar/check-in", {
@@ -943,26 +925,23 @@ export default function RadarPage() {
   const completedCareKey = `${session?.user?.id}|${activeTargetDate}`;
   const completedCareReady = !session?.access_token || completedCareState?.key === completedCareKey;
   const completedCare = completedCareState?.key === completedCareKey ? completedCareState.actions : null;
-  const comparisonCare = useMemo(() => checkIn && !selectedIsToday && todayComparisonBundle?.target_date === todayTomorrow.today && todayComparisonBundle?.forecast
-    ? resolveDisplayedCarePlan({ forecast: todayComparisonBundle.forecast,
-        riskContext: getRiskContext(todayComparisonBundle), mode: "today", targetDate: todayTomorrow.today,
-        checkIn, completedCare: completedCare || [], lifestyleScene }) : null,
-    [checkIn, selectedIsToday, todayComparisonBundle, todayTomorrow.today, completedCare, lifestyleScene]);
   const carePlan = useMemo(
-    () => checkIn ? resolveDisplayedCarePlan({
-      lifestyleScene,
-      avoidLifestyleIds: comparisonCare?.lifestyle_plan?.step_ids || [],
-      avoidLineCareIds: [comparisonCare?.night_tsubo_set?.line_care?.id].filter(Boolean),
-      completedCare: completedCare || [],
-      forecast,
-      storedCarePlan: bundle?.care_plan || null,
-      riskContext,
-      mode: selectedIsToday ? "today" : "tomorrow",
-      targetDate: activeTargetDate,
-      checkIn,
-    }) : null,
-    [checkIn, forecast, bundle?.care_plan, riskContext, selectedIsToday, activeTargetDate, completedCare, lifestyleScene, comparisonCare],
+    () => {
+      if (selectedIsToday && !checkIn) return null;
+      return resolveDisplayedCarePlan({
+        lifestyleScene,
+        completedCare: completedCare || [],
+        forecast,
+        storedCarePlan: bundle?.care_plan || null,
+        riskContext,
+        mode: selectedIsToday ? "today" : "tomorrow",
+        targetDate: activeTargetDate,
+        checkIn,
+      });
+    },
+    [checkIn, forecast, bundle?.care_plan, riskContext, selectedIsToday, activeTargetDate, completedCare, lifestyleScene],
   );
+  const careReady = Boolean(carePlan && completedCareReady);
   const activeCareForecast = forecast;
   const tsuboSet = carePlan?.night_tsubo_set || {};
   const tsuboPoints = safeArray(tsuboSet?.points);
@@ -1114,7 +1093,7 @@ export default function RadarPage() {
   const hasFoodDetails = hasFoodActionCards
     ? secondaryFoodCards.length > 0
     : !!food.how_to || !!food.avoid;
-  const careTone = (checkIn && CARE_DOMAIN_TONES[careTab]) || CARE_DOMAIN_TONES.live;
+  const careTone = (carePlan && CARE_DOMAIN_TONES[careTab]) || CARE_DOMAIN_TONES.live;
   const careSourceMode = selectedIsToday ? "today" : "tomorrow";
   const displayedCareItems = useMemo(() => buildDisplayedCareItems({
     food,
@@ -1197,7 +1176,7 @@ export default function RadarPage() {
     expected_revision: forecast?.updated_at || forecast?.created_at || null,
     check_in_revision: checkIn?.recorded_at || null,
     revision: String(forecast?.updated_at || forecast?.created_at || currentForecastScore || "") },
-    Boolean(showCareExplanation && forecast?.id && checkIn && completedCareReady
+    Boolean(showCareExplanation && forecast?.id && careReady
       && (guestId || featureAccess?.personalized_forecast_enabled)));
   const explanationTargets = useMemo(() => buildCareExplanationTargets({ items: displayedCareItems, food, sourceMode: careSourceMode }), [displayedCareItems, food, careSourceMode]);
   const careNavigation = useForecastCareNavigation({
@@ -1706,17 +1685,17 @@ export default function RadarPage() {
             <DailyCareIntro
               groups={weatherLoadGroups} signal={forecast.signal}
               tomorrow={!selectedIsToday} trial={isTrialForecast}
-              yesterdayCheckIn={readyCheckIn?.yesterdayCheckIn}
-              careReady={Boolean(checkIn && completedCareReady && carePlan)}
+              yesterdayCheckIn={selectedIsToday ? readyCheckIn?.yesterdayCheckIn : null}
+              careReady={careReady}
             />
 
-            <DailyCheckInCard key={checkInKey} checkIn={checkIn}
+            {selectedIsToday ? <DailyCheckInCard key={checkInKey} checkIn={checkIn}
               recentSymptoms={readyCheckIn?.recent || []}
               loading={!readyCheckIn} loadError={readyCheckIn?.error}
               onReload={() => { setCheckInState(null); setCheckInRetry(value => value + 1); }}
-              onSave={saveCheckIn} />
+              onSave={saveCheckIn} /> : null}
 
-            {checkIn ? <>
+            {carePlan ? <>
             {careActionError ? (
               <div className="mt-3 rounded-[16px] bg-[#FFF0EC] px-4 py-3 text-[12px] font-bold leading-5 text-[#B75C3E] ring-1 ring-[#F1C8BA]">
                 {careActionError}
@@ -1736,7 +1715,7 @@ export default function RadarPage() {
               {!completedCareReady ? <p className="mt-3 text-sm text-slate-500" role="status">ケアを準備しています…</p> : null}
             </div>
 
-            {completedCareReady && careTab === "loosen" ? (
+            {careReady && careTab === "loosen" ? (
               <div className="mt-4 space-y-3">
                 {lineCare ? (
                   <div className="rounded-[24px] bg-[#F6EFF8] p-4 ring-1 ring-white/70 shadow-[inset_0_2px_8px_rgba(123,101,136,0.06),inset_0_-18px_28px_rgba(255,255,255,0.35)]">
@@ -1929,7 +1908,7 @@ export default function RadarPage() {
               </div>
             ) : null}
 
-            {completedCareReady && careTab === "eat" ? (
+            {careReady && careTab === "eat" ? (
               <div className="mt-4 space-y-3">
                 <div className="rounded-[24px] bg-[#FFF5E6] px-4 py-4 ring-1 ring-white/70 shadow-[inset_0_2px_8px_rgba(165,108,24,0.06),inset_0_-18px_28px_rgba(255,255,255,0.35)]">
                   {hasFoodActionCards ? (

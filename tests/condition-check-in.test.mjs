@@ -45,9 +45,10 @@ test("the revised check accepts multiple distinct findings and preserves previou
   assert.deepEqual(calculated.material_scores, scoreDiagnosis(legacy).material_scores);
   assert.equal(buildResultFinding(answers, calculated).title, "むくみと乾きが同時に出る理由");
   assert.match(buildResultFinding(answers, calculated).evidence, /夕方に脚がむくむ/);
+  assert.equal(buildResultFinding({ fatigue_easy: "often", recovery_lag: "often" }, calculated), null);
 });
 
-test("today's check-in selects food and points from different reported concerns for both forecast dates", () => {
+test("today's check-in selects food and points from the concerns reported today", () => {
   const { forecast } = runner.run(scenarios[3][1], 1);
   const checkIn = normalizeCheckIn({ symptoms: ["neck_shoulder", "neck_tight", "digestion_loose_stool"], moods: ["anxious"] });
   const neutral = normalizeCheckIn({ symptoms: ["none"], moods: [] });
@@ -57,20 +58,40 @@ test("today's check-in selects food and points from different reported concerns 
   assert.equal(normalizeCheckIn({ symptoms: ["none"], moods: ["unknown"] }), null);
   assert.equal(normalizeCheckIn({ symptoms: ["none"], moods: ["steady", "low"] }), null);
 
-  for (const mode of ["today", "tomorrow"]) {
-    const actual = resolveDisplayedCarePlan({ forecast, mode, checkIn });
-    const steady = resolveDisplayedCarePlan({ forecast, mode, symptomFocus: "headache", checkIn: neutral });
-    const moodCare = resolveDisplayedCarePlan({ forecast, mode, checkIn: moodOnly });
-    assert.equal(actual.care_theme.symptom_focus, "neck_shoulder");
-    assert.equal(actual.tomorrow_food_context.care_theme.symptom_focus, "digestion");
-    assert.match(actual.tomorrow_food_context.care_theme.selection_reason, /便がゆるい/);
-    assert.ok(actual.tomorrow_food_context.care_theme.score_evidence.some(entry => entry.key === "check_in"));
-    assert.ok(actual.night_tsubo_set.points.length);
-    assert.notDeepEqual(actual.night_tsubo_set.points.map(point => point.code), steady.night_tsubo_set.points.map(point => point.code));
-    assert.equal(steady.care_theme.symptom_focus, null);
-    assert.equal(moodCare.care_theme.symptom_focus, "mood");
-    assert.notDeepEqual(actual.tomorrow_food_context.action_cards, steady.tomorrow_food_context.action_cards);
-  }
+  const actual = resolveDisplayedCarePlan({ forecast, mode: "today", checkIn });
+  const steady = resolveDisplayedCarePlan({ forecast, mode: "today", symptomFocus: "headache", checkIn: neutral });
+  const moodCare = resolveDisplayedCarePlan({ forecast, mode: "today", checkIn: moodOnly });
+  assert.equal(actual.care_theme.symptom_focus, "neck_shoulder");
+  assert.equal(actual.tomorrow_food_context.care_theme.symptom_focus, "digestion");
+  assert.match(actual.tomorrow_food_context.care_theme.selection_reason, /便がゆるい/);
+  assert.ok(actual.tomorrow_food_context.care_theme.score_evidence.some(entry => entry.key === "check_in"));
+  assert.ok(actual.night_tsubo_set.points.length);
+  assert.notDeepEqual(actual.night_tsubo_set.points.map(point => point.code), steady.night_tsubo_set.points.map(point => point.code));
+  assert.equal(steady.care_theme.symptom_focus, null);
+  assert.equal(moodCare.care_theme.symptom_focus, "mood");
+  assert.notDeepEqual(actual.tomorrow_food_context.action_cards, steady.tomorrow_food_context.action_cards);
+});
+
+test("tomorrow's preparation uses tomorrow's forecast and constitution with or without a check-in", () => {
+  const { forecast } = runner.run(scenarios[3][1], 1);
+  const args = {
+    forecast, mode: "tomorrow",
+    storedCarePlan: { id: "fixture-plan", night_note: "古い案内", night_tsubo_set: { points: [{ code: "stale" }] } },
+  };
+  const unrecorded = resolveDisplayedCarePlan(args);
+  const recorded = resolveDisplayedCarePlan({ ...args, symptomFocus: "headache",
+    checkIn: { symptoms: ["neck_tight", "digestion_loose_stool"], moods: ["anxious"] } });
+  assert.deepEqual(recorded, unrecorded);
+  assert.equal(unrecorded.id, "fixture-plan");
+  assert.equal(unrecorded.night_note, "");
+  assert.equal(unrecorded.care_theme.symptom_focus, null);
+  assert.equal(unrecorded.tomorrow_food_context.care_theme.symptom_focus, null);
+  assert.ok(unrecorded.tomorrow_food_context.action_cards.length);
+  assert.ok(unrecorded.night_tsubo_set.points.length);
+  assert.ok(unrecorded.night_tsubo_set.points.every(point => point.code !== "stale"));
+  const coldForecast = runner.run(scenarios[12][1], 1).forecast;
+  assert.notEqual(resolveDisplayedCarePlan({ ...args, forecast: coldForecast }).care_theme.trigger_key,
+    unrecorded.care_theme.trigger_key);
 });
 
 test("care cards cite selected symptoms and moods that contributed to the item", () => {
@@ -92,16 +113,18 @@ test("Mimoru connects the selected forecast and actual yesterday record with tod
   const greeting = buildCheckInGreeting({ groups, signal: 1, yesterdayCheckIn });
   assert.equal(greeting.forecastNote, "今日は17〜20時に気圧が下がる見込みです。");
   assert.match(greeting.message, /昨日は「頭痛（ギュッと締め付けられる）」/);
-  assert.deepEqual(buildCheckInGreeting({ groups, signal: 1, tomorrow: true, trial: true }), {
+  assert.deepEqual(buildCheckInGreeting({ groups, signal: 1, tomorrow: true, trial: true, yesterdayCheckIn, careReady: true }), {
     forecastNote: "東京のお試し予報では、明日は17〜20時に気圧が下がる見込みです。",
-    message: "今の調子はいかがですか？",
+    message: "今夜できることと、明日の朝に取り入れやすいことを選びました。",
   });
+  assert.equal(buildCheckInGreeting({ groups, tomorrow: true, yesterdayCheckIn }).message,
+    "明日の予報と体質から、今夜と明朝のケアを選んでいます。");
   assert.match(buildCheckInGreeting({ yesterdayCheckIn: { symptoms: ["none"], moods: ["anxious"] } }).message, /気分は不安/);
   assert.deepEqual(buildCheckInGreeting({ groups: [{ load: 0 }], signal: 0 }), {
     forecastNote: "", message: "今の調子はいかがですか？",
   });
-  assert.equal(buildCheckInGreeting({ groups, tomorrow: true, careReady: true }).message,
-    "今日の記録と予報をもとに、今夜の先回りケアを選びました。");
+  assert.equal(buildCheckInGreeting({ groups, careReady: true }).message,
+    "今日の記録と予報をもとに、今日のケアを選びました。");
 });
 
 test("weather matching excludes future hours and requires a contemporaneous series", () => {

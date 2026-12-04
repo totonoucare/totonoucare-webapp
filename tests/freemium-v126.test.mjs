@@ -113,8 +113,9 @@ test('Tokyo trial uses the guest profile and supports both days and AI context b
  assert.deepEqual(weatherCalls, [{lat: 35.68944, lon: 139.69167}]);
  const subject = await api.guestForecastSubject({}, guest, {mode: 'tomorrow', forecast_id: next.forecast.id});
  assert.equal(subject.forecast.site, '東京');
- assert.equal(subject.todayForecast.site, '東京');
- assert.equal(subject.checkIn, checkIn);
+ assert.equal(subject.checkIn, null);
+ const currentSubject = await api.guestForecastSubject({}, guest, {mode: 'today', forecast_id: first.forecast.id});
+ assert.equal(currentSubject.checkIn, checkIn);
 });
 
 test('an in-flight Tokyo trial cannot replace a saved region forecast for the same day', async () => {
