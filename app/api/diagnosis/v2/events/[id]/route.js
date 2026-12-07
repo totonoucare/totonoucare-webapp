@@ -1,3 +1,4 @@
+import { goalOptions } from "@/lib/diagnosis/v2/goals";
 // app/api/diagnosis/v2/events/[id]/route.js
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabaseServer";
@@ -72,6 +73,7 @@ export async function GET(req, { params }) {
           "symptom_focus",
           "answers",
           "computed",
+          "care_goal",
           "version",
           "user_id",
           "ai_explain_text",
@@ -127,7 +129,17 @@ export async function GET(req, { params }) {
       ? await getActiveSymptomForUser(data.user_id) || diagnosisSymptomFocus
       : diagnosisSymptomFocus;
 
+    let previousGoal = null;
+    if (data.user_id) {
+      const { data: previous, error: historyError } = await supabaseServer.from("diagnosis_events")
+        .select("answers,care_goal").eq("user_id", data.user_id).lt("created_at", data.created_at)
+        .not("care_goal", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (historyError) throw historyError;
+      const valid = previous && validateDiagnosisAnswers(previous.answers);
+      if (valid?.ok) previousGoal = { goal: previous.care_goal, answers: valid.answers, scores: scoreDiagnosis(valid.answers).material_scores };
+    }
     const safe = {
+      goal: data.care_goal || null, previous_goal: previousGoal,
       ...profileState,
       id: data.id,
       created_at: data.created_at,
@@ -190,6 +202,17 @@ export async function PATCH(req, { params }) {
         { error: "新しい質問で体質チェックをやり直してください。", code: "RETAKE_REQUIRED" },
         { status: 409 }
       );
+    }
+    if (Object.hasOwn(body, "goal")) {
+      if (body.goal !== null && !goalOptions(currentValidation.answers).some(option => option.key === body.goal)) {
+        return NextResponse.json({ error: "目標を選び直してください。" }, { status: 400 });
+      }
+      const update = supabaseServer.from("diagnosis_events").update({ care_goal: body.goal }).eq("id", id);
+      const owned = current.user_id ? update.eq("user_id", current.user_id) : update.is("user_id", null);
+      const { data: saved, error } = await owned.select("id").maybeSingle();
+      if (error) throw error;
+      if (!saved) return NextResponse.json({ error: "結果を読み直してください。" }, { status: 409 });
+      return NextResponse.json({ goal: body.goal });
     }
     // Keep existing scores/revision intact; the RPC patches line fields only.
     const { data: saved, error: saveError } = await supabaseServer.rpc(

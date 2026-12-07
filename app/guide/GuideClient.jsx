@@ -166,8 +166,8 @@ function ModeGuide() {
     <div className="mt-3 grid grid-cols-3 gap-2">
       {[
         ["安定", "いつもどおりを保つ", "bg-[#F2FAF6] text-[#2F816E] ring-[#CFE7DE]"],
-        ["いたわり", "少し早めに整える", "bg-[#FFF9EF] text-[#A56C18] ring-[#EED8B4]"],
-        ["守り", "負担を減らして備える", "bg-[#FFF4F0] text-[#B2604C] ring-[#F1CFC5]"],
+        ["やや不安定", "少し早めに整える", "bg-[#FFF9EF] text-[#A56C18] ring-[#EED8B4]"],
+        ["不安定", "負担を減らして備える", "bg-[#FFF4F0] text-[#B2604C] ring-[#F1CFC5]"],
       ].map(([label, text, className]) => (
         <div key={label} className={["rounded-[16px] p-2.5 text-center ring-1", className].join(" ")}>
           <div className="text-[12px] font-black">{label}</div>
@@ -281,7 +281,7 @@ export default function GuidePage() {
 
             <div className="pt-1 text-[12px] font-black tracking-[0.12em] text-slate-400">毎日の基本</div>
             <FlowItem num="1" title="今日・明日の体調予報を見る">
-              体調警戒度と、安定・いたわり・守りのモードから、その日にどのくらい備えるかを確認します。
+              体調安定度と、安定・やや不安定・不安定のモードから、その日にどのくらい備えるかを確認します。
             </FlowItem>
             <FlowItem num="2" title="対策ケアで先回りする" tone="amber">
               食べる・ほぐすから、その日に取り入れたいケアを選びます。試した項目は、カードのボタンから記録できます。
@@ -314,22 +314,22 @@ export default function GuidePage() {
         <Module className="bg-white p-5 ring-1 ring-[#DCE8DD] shadow-[0_18px_42px_-34px_rgba(15,23,42,0.34)] sm:p-6">
           <div className="mb-2 text-[19px] font-black tracking-tight text-slate-900">体調予報と対策ケア</div>
           <div className="mb-5 text-[14px] font-bold leading-6 text-slate-600">
-            体調警戒度で細かな変化を見て、3つのモードで今日の行動を決めます。そのままケア記録までつなげられます。
+            体調安定度で細かな変化を見て、3つのモードで今日の行動を決めます。そのままケア記録までつなげられます。
           </div>
 
           <div className="space-y-4">
-            <GuideCard tone="amber" title="体調警戒度と3つのモード" icon={<IconRadar />}>
-              体調警戒度は、気圧・気温・湿度の変化や極端さに、あなたのベース体質と余力を重ねた0〜100の予報値です。症状が出る確率や、実際のつらさの点数ではありません。
+            <GuideCard tone="amber" title="体調安定度と3つのモード" icon={<IconRadar />}>
+              体調安定度は、気圧の変化と体質から見た0〜100点の予報です。高いほど安定する見込みです。寒さ・暑さ・湿気・乾燥は環境欄で確認できます。
               <ModeGuide />
             </GuideCard>
 
             <GuideCard tone="mint" title="今日と明日の役割" icon={<IconCalendar />}>
-              「今日」は今日を整えるための予報、「明日」は今夜から先回りするための予報です。
-              <p className="mt-2">ヘッダーで今日・明日を切り替えられます。「今日のケア／明日のケア」から、対策ケアへ移動できます。</p>
+              今日のケアは、不調と気分を記録すると表示されます。
+              <p className="mt-2">日付を選ぶと、予報が届いている日まで最大9日先の予定を考えられます。</p>
               <CheckList
                 items={[
                   "今日のケア：今日の負担を増やしにくくする工夫。",
-                  "明日に向けた今夜のケア：翌日に備えて、前夜からできる工夫。",
+                  "明日以降：その日の気象に合わせた過ごし方。",
                 ]}
               />
             </GuideCard>
@@ -338,7 +338,7 @@ export default function GuidePage() {
               対策ケアのカードは、ケア方法を確認する場所であり、そのまま実行記録にもなります。実際に行った項目だけ「やってみた」または「意識した」を押してください。
               <CheckList
                 items={[
-                  "前日に表示された「明日に向けた今夜のケア」は、翌日に向けた先回りケアとして記録されます。",
+                  "ケアを実施すると、その内容が記録に残ります。",
                   "当日の「今日のケア」は、夜の記録で「つらさの前・後」をまとめて確認します。",
                   "押し間違えた時は、もう一度押すか記録ページから解除できます。",
                 ]}
@@ -391,7 +391,7 @@ export default function GuidePage() {
             </GuideCard>
 
             <GuideCard tone="indigo" title="グラフは3段で見る" icon={<IconAnalysis />}>
-              上段に体調警戒度、中段に実感○・△・×、下段にケアとタイミングを表示します。体調警戒度と実感は別の尺度なので、同じ縦軸には重ねません。
+              上段に体調安定度、中段に実感○・△・×、下段にケアとタイミングを表示します。体調安定度と実感は別の尺度なので、同じ縦軸には重ねません。
               <CheckList
                 items={[
                   "日をタップすると、天気ストレス・ケア・メモなどを確認できます。",
@@ -410,7 +410,7 @@ export default function GuidePage() {
                 ]}
               />
               <div className="mt-3 rounded-[16px] bg-white/75 px-3 py-2.5 text-[12px] font-bold leading-5 text-slate-500 ring-1 ring-white">
-                条件の違いによる勘違いを減らすため、同じ天気ストレスや近い体調警戒度の日を中心に見比べます。記録が少ない時は、効果を断定せず小さな手がかりとして扱います。
+                条件の違いによる勘違いを減らすため、同じ天気ストレスや近い体調安定度の日を中心に見比べます。記録が少ない時は、効果を断定せず小さな手がかりとして扱います。
               </div>
             </GuideCard>
 

@@ -22,7 +22,8 @@ function guestDb({owner=null,expired=false,claimed=null,error=null}={}) {
 }
 async function guestApi(db, valid=true, overrides={}) {
  return injected('lib/guestExperienceServer.js', {createHash,supabaseServer:db,guestDailyCheckIn:(guest,date)=>guest.state.daily_check_in?.recorded_on===date?guest.state.daily_check_in:null,hasValidGuestToken:async()=>valid,flattenRadarLocationPresets,
-  RECORDS_AI_CONSENT_VERSION:'test', FORECAST_AI_CONSENT_VERSION:'forecast-only', nowJstParts:()=>({isoDate:'2026-11-17'}),toJstISODate:d=>new Date(d.getTime()+9*3600000).toISOString().slice(0,10),
+  withinForecastHorizon:(date,today)=>(Date.parse(date)-Date.parse(today))/86400000<=9 && date>=today,
+  RADAR_FORECAST_MODEL_VERSION:'test', RECORDS_AI_CONSENT_VERSION:'test', FORECAST_AI_CONSENT_VERSION:'forecast-only', nowJstParts:()=>({isoDate:'2026-11-17'}),toJstISODate:d=>new Date(d.getTime()+9*3600000).toISOString().slice(0,10),
   ...overrides}, ['requireGuestExperience','guestForecastId','currentGuestDates','guestConsentIsActive','guestAiConsentVersion','setGuestConsent','guestForecast','guestForecastSubject']);
 }
 test('v126 basic features remain free after any registration date; analysis needs entitlement',()=>{

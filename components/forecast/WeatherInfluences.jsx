@@ -3,9 +3,9 @@ import { WeatherIcon } from "../illust/icons/weather";
 import { IconBolt } from "../illust/icons/app";
 import { buildForecastWeatherInfluences, formatWeatherInfluenceTime } from "../../lib/radar_v1/forecastPresentation";
 
-export default function WeatherInfluences({ groups = [], dayLabel = "今日", signal = null, compact = false }) {
+export default function WeatherInfluences({ groups = [], dayLabel = "今日", signal = null, compact = false, coarse = false }) {
   const { state, primary, others, partial } = buildForecastWeatherInfluences(groups, { signal });
-  const time = primary ? formatWeatherInfluenceTime(primary.peakStart, primary.peakEnd) : "";
+  const time = primary && !coarse ? formatWeatherInfluenceTime(primary.peakStart, primary.peakEnd) : "";
   return h("section", {
     "aria-label": `${dayLabel}の気になる影響`, "data-weather-influences": state,
     className: `${compact ? "mt-2 px-3 py-3" : "mt-4 px-4 py-3.5"} min-w-0 rounded-[24px] bg-white/35 ring-1 ring-white/70 shadow-[inset_0_2px_8px_rgba(15,23,42,0.05)]`,

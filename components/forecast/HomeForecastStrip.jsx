@@ -1,12 +1,13 @@
 "use client";
+import { stabilityPoints } from "@/lib/radar_v1/stability";
 import { useEffect, useState } from "react";
 import { CoreIllust } from "@/components/illust/core";
 import { WeatherIcon } from "@/components/illust/icons/weather";
 
 function signalText(signal) {
-  if (signal === 2) return "守りモード";
-  if (signal === 1) return "いたわりモード";
-  return "安定モード";
+  if (signal === 2) return "不安定";
+  if (signal === 1) return "やや不安定";
+  return "安定";
 }
 
 function triggerLabel(mainTrigger, triggerDir, exact = null, direction = null) {
@@ -168,9 +169,7 @@ function modeStyle(signal) {
 }
 
 function scoreToPercent(score) {
-  const value = Number(score ?? 0);
-  if (!Number.isFinite(value)) return 0;
-  return Math.max(0, Math.min(100, value * 10));
+  return stabilityPoints(score) ?? 0;
 }
 
 function useResetAnimatedPercent(target, duration = 900, animationKey = "") {
@@ -329,9 +328,9 @@ function ForecastBar({ forecast, coreCode = null, coreTitle = "", animationKey =
         </div>
       </div>
       <div className="mt-2 flex justify-between text-[12px] font-black tracking-widest text-slate-400">
+        <span>不安定</span>
+        <span>やや不安定</span>
         <span>安定</span>
-        <span>いたわり</span>
-        <span>守り</span>
       </div>
     </div>
   );
@@ -373,7 +372,8 @@ function ForecastDayStrip({ label, dateLabel, bundle, loading, onClick, coreCode
   const forecast = bundle.forecast;
   const signal = forecast.signal ?? 0;
   const score = forecast?.score_display_0_10 ?? forecast?.score_precise_0_10 ?? forecast?.score_0_10 ?? 0;
-  const indexLabel = `${Math.round(scoreToPercent(score))}/100`;
+  const available = forecast.vendor_meta?.pressure_available !== false;
+  const indexLabel = available ? `${Math.round(scoreToPercent(score))}/100` : "データ不足";
   const style = modeStyle(signal);
   const factors = getForecastTriggerFactors(forecast);
 
@@ -389,19 +389,19 @@ function ForecastDayStrip({ label, dateLabel, bundle, loading, onClick, coreCode
           <div className="mt-0.5 text-[12px] font-extrabold text-slate-500">{dateLabel}</div>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
-          <span className={["rounded-full px-2.5 py-1 text-[12px] font-black shadow-sm ring-1", style.chip].join(" ")}>{signalText(signal)}</span>
+          <span className={["rounded-full px-2.5 py-1 text-[12px] font-black shadow-sm ring-1", style.chip].join(" ")}>{available ? signalText(signal) : "予報待ち"}</span>
           <span className="rounded-full bg-white/68 px-2 py-0.5 text-[12px] font-black text-slate-500 ring-1 ring-white/70">
-            体調警戒度 {indexLabel}
+            体調安定度 {indexLabel}
           </span>
         </div>
       </div>
 
-      <ForecastBar
+      {available && <ForecastBar
         forecast={forecast}
         coreCode={coreCode}
         coreTitle={coreTitle}
         animationKey={`${label}-${dateLabel}-${score}-${signal}-${coreCode || "guide"}`}
-      />
+      />}
 
       <div className="mt-2 flex flex-wrap gap-1.5">
         {factors.map((factor, index) => (

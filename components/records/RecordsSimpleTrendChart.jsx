@@ -1,5 +1,6 @@
 "use client";
 
+import { asStabilityChartPoint } from "@/lib/radar_v1/stability";
 import { useEffect, useMemo, useState } from "react";
 import {
   buildCompactChartPoints,
@@ -19,6 +20,7 @@ function shortDate(value) {
 }
 
 function displayScore(value) {
+  if (value == null) return "—";
   const number = Number(value);
   if (!Number.isFinite(number)) return "—";
   return Number.isInteger(number) ? String(number) : number.toFixed(1);
@@ -44,7 +46,7 @@ function timingShort(point) {
 }
 
 export default function RecordsSimpleTrendChart({ rows = [], periodDays = 30, onSelectDate }) {
-  const points = useMemo(() => buildCompactChartPoints(rows, periodDays), [rows, periodDays]);
+  const points = useMemo(() => buildCompactChartPoints(rows, periodDays).map(asStabilityChartPoint), [rows, periodDays]);
   const [selectedIndex, setSelectedIndex] = useState(0);
 
   useEffect(() => {
@@ -76,15 +78,15 @@ export default function RecordsSimpleTrendChart({ rows = [], periodDays = 30, on
       <div className="p-3 sm:p-4">
         <div className="grid gap-x-1.5 sm:gap-x-2" style={{ gridTemplateColumns: columns }}>
           <div className="grid h-[180px] grid-rows-3 text-[11px] font-black leading-4 text-slate-500">
-            <div className="flex flex-col justify-center border-b border-[#E9E1DD]"><span className="text-[#B75C3E]">守り</span><span className="text-slate-400">70–100</span></div>
-            <div className="flex flex-col justify-center border-b border-[#EEE7D9]"><span className="text-[#A56C18]">いたわり</span><span className="text-slate-400">40–69</span></div>
-            <div className="flex flex-col justify-center"><span className="text-[#2F816E]">安定</span><span className="text-slate-400">0–39</span></div>
+            <div className="flex flex-col justify-center border-b border-[#E9E1DD]"><span className="text-[#2F816E]">安定</span><span className="text-slate-400">61–100</span></div>
+            <div className="flex flex-col justify-center border-b border-[#EEE7D9]"><span className="text-[#A56C18]">やや不安定</span><span className="text-slate-400">31–60</span></div>
+            <div className="flex flex-col justify-center"><span className="text-[#B75C3E]">不安定</span><span className="text-slate-400">0–30</span></div>
           </div>
 
           <div className="relative col-span-full col-start-2 row-start-1 h-[180px] overflow-hidden rounded-[18px] ring-1 ring-[#DCE8DD]">
-            <div className="absolute inset-x-0 top-0 h-[30%] border-b border-[#E9E1DD] bg-[#FDEBE5]/80" />
-            <div className="absolute inset-x-0 top-[30%] h-[30%] border-b border-[#EEE7D9] bg-[#FFF4DE]/80" />
-            <div className="absolute inset-x-0 bottom-0 h-[40%] bg-[#EAF7F1]/80" />
+            <div className="absolute inset-x-0 top-0 h-[40%] border-b border-[#DCE8DD] bg-[#EAF7F1]/80" />
+            <div className="absolute inset-x-0 top-[40%] h-[30%] border-b border-[#EEE7D9] bg-[#FFF4DE]/80" />
+            <div className="absolute inset-x-0 bottom-0 h-[30%] bg-[#FDEBE5]/80" />
             <div className="absolute inset-0 grid" style={{ gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))` }}>
               {points.map((point, index) => {
                 const score = Number.isFinite(Number(point.forecast)) ? Math.max(0, Math.min(100, Number(point.forecast))) : 0;
@@ -94,7 +96,7 @@ export default function RecordsSimpleTrendChart({ rows = [], periodDays = 30, on
                     key={`${point.date}-${point.end_date}`}
                     type="button"
                     aria-pressed={active}
-                    aria-label={`${point.label}、体調警戒度${displayScore(point.forecast)}`}
+                    aria-label={`${point.label}、体調安定度${displayScore(point.forecast)}`}
                     onClick={() => setSelectedIndex(index)}
                     className={[
                       "relative h-full border-r border-white/60 last:border-r-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#349B83]",
@@ -158,7 +160,7 @@ export default function RecordsSimpleTrendChart({ rows = [], periodDays = 30, on
 
         <div className="mt-3 rounded-[18px] bg-[#F7FAF8] px-3.5 py-3 ring-1 ring-[#E8F0EB]">
           <div className="text-[13px] font-black leading-5 text-slate-900">
-            {rangeLabel}：体調警戒度{selected.is_aggregate ? " 平均" : ""}{displayScore(selected.forecast)}/100
+            {rangeLabel}：体調安定度{selected.is_aggregate ? " 平均" : ""}{displayScore(selected.forecast)}/100
             {selected.forecast_severity == null ? "" : `（${signalLabel(selected.forecast_severity)}）`}
           </div>
           <div className="mt-1 text-[12px] font-bold leading-5 text-slate-500">

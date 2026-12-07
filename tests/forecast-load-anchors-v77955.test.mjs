@@ -29,14 +29,13 @@ test('同じ気圧変化量でも急な変化を強く扱い、上昇・低下�
     assert.match(up.lead,/気圧上昇/); assert.match(quick.lead,/気圧低下/);
   }
 });
-test('複合負荷は強い単独負荷を上回り、極端な暑さ寒さは上限付近へ届く', () => {
+test('同じ気圧低下なら蒸し暑い日もゲージは同じで、環境欄は変わる', () => {
   for(let i=0;i<4;i++) {
     const combo=run(scenarios[15][1],i);
-    assert.ok(combo.score>run(scenarios[3][1],i).score);
-    assert.ok(combo.score>run(scenarios[10][1],i).score);
-    assert.ok(combo.score>=80 && combo.score<100);
-    assert.ok(run(scenarios[11][1],i).score>=95);
-    assert.ok(run(scenarios[20][1],i).score>=95);
+    assert.equal(combo.score,run(scenarios[3][1],i).score);
+    assert.ok(combo.weather.environmental_cautions.some(c=>c.key==='humid_heat'));
+    assert.equal(run(scenarios[11][1],i).score,0);
+    assert.equal(run(scenarios[20][1],i).score,0);
   }
 });
 test('暑さの点数が連続的に変わり、33℃をまたいで急に跳ねない', () => {
@@ -50,9 +49,9 @@ test('暑さの点数が連続的に変わり、33℃をまたいで急に跳ね
 });
 test('快適域へ戻る気温変化と、湿度一定による水分量変化を区別する', () => {
   for(let i=0;i<4;i++) {
-    assert.ok(run(scenarios[8][1],i).score<run(scenarios[7][1],i).score);
+    assert.ok(run(scenarios[8][1],i).weather.temperature_shift_strength < run(scenarios[7][1],i).weather.temperature_shift_strength);
     assert.ok(run(scenarios[18][1],i).score<20);
-    assert.ok(run(scenarios[16][1],i).score<run(scenarios[7][1],i).score);
+    assert.equal(run(scenarios[16][1],i).score,run(scenarios[7][1],i).score);
   }
 });
 test('蒸し暑い日の備えと、明日のための前夜の行動を明示する', () => {

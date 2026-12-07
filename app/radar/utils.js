@@ -79,26 +79,13 @@ export function compareIsoDate(a, b) {
   return 0;
 }
 
-export function buildRadarDateTabs() {
-  const { today, tomorrow } = getJstTodayTomorrow();
-  return [
-    {
-      key: today,
-      date: today,
-      mode: "today",
-      label: "今日",
-      subLabel: "整える",
-      locked: false,
-    },
-    {
-      key: tomorrow,
-      date: tomorrow,
-      mode: "tomorrow",
-      label: "明日",
-      subLabel: "備える",
-      locked: false,
-    },
-  ];
+export function buildRadarDateTabs(availableDates = null) {
+  const { today } = getJstTodayTomorrow();
+  return Array.from({ length: 10 }, (_, offset) => {
+    const date = addDaysToIsoDate(today, offset);
+    const label = offset === 0 ? "今日" : offset === 1 ? "明日" : formatTargetDate(date);
+    return { key: date, date, label, mode: offset === 0 ? "today" : offset === 1 ? "tomorrow" : "future" };
+  }).filter((item, index) => availableDates ? availableDates.includes(item.date) : index < 2);
 }
 
 export function inferModeFromSelectedDate(targetDate) {
@@ -157,9 +144,9 @@ export function signalLabel(signal) {
 
 export function getForecastModeLabel(signal) {
   const level = Number(signal);
-  if (level === 2) return "守りモード";
-  if (level === 1) return "いたわりモード";
-  return "安定モード";
+  if (level === 2) return "不安定";
+  if (level === 1) return "やや不安定";
+  return "安定";
 }
 
 export function getForecastModeShortLabel(signal) {
@@ -1184,7 +1171,6 @@ export function getForecastEnvironmentalCautions(forecast) {
     [];
   return safeArray(candidates)
     .filter((item) => item?.key && item?.label)
-    .slice(0, 2)
     .map((item) => ({
       ...item,
       level: item.level === "critical" ? "critical" : "high",
@@ -1887,10 +1873,10 @@ function addTomorrowComparisonLead(lead, mode, comparison = null) {
   // 0〜10の内部値で0.5未満（表示上5ポイント未満）は体感上の誤差として扱う。
   const delta = currentScore - todayScore;
   const prefix = delta >= 0.5
-    ? "明日は今日より警戒度が高まる見込み。"
+    ? "明日は今日より安定度が低い見込み。"
     : delta <= -0.5
-      ? "明日は今日より警戒度が下がる見込み。"
-      : "明日の警戒度は今日とほぼ同じ。";
+      ? "明日は今日より安定度が高い見込み。"
+      : "明日の安定度は今日とほぼ同じ。";
 
   const weatherComparison = getTomorrowWeatherComparison(
     comparison?.currentWeatherGroups,

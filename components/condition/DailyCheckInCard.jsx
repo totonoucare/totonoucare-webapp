@@ -5,6 +5,7 @@ import Button from "@/components/ui/Button";
 import SymptomPicker, { ConditionChip } from "./SymptomPicker";
 import { DAILY_MOODS, normalizeCheckIn, symptomDescriptions } from "@/lib/condition/symptoms";
 
+const SEVERITY = { mild: "軽い", moderate: "中くらい", strong: "強い" };
 const INITIAL = { symptoms: [], moods: [] };
 const timeFormat = new Intl.DateTimeFormat("ja-JP", {
   timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
@@ -57,7 +58,7 @@ export default function DailyCheckInCard({ checkIn, recentSymptoms, loading, loa
         <button type="button" onClick={() => { setError(""); setDraft(checkIn); }}
           className="min-h-10 px-1 text-xs font-bold text-[#24564C] underline underline-offset-4">記録を編集</button>
       </div>
-      <p className="text-sm font-bold leading-6 text-slate-800">{[...labels, ...moods].join("・")}</p>
+      <p className="text-sm font-bold leading-6 text-slate-800">{[...labels, SEVERITY[current.severity], ...moods].filter(Boolean).join("・")}</p>
     </section>;
   }
 
@@ -87,6 +88,13 @@ export default function DailyCheckInCard({ checkIn, recentSymptoms, loading, loa
         ) : null}
         <SymptomPicker value={current.symptoms} onChange={symptoms => setDraft({ ...current, symptoms })} daily disabled={saving} />
       </fieldset>
+      {current.symptoms.length > 0 && !current.symptoms.includes("none") && <fieldset>
+        <legend className="mb-2 text-sm font-bold">今の不調の強さ（任意）</legend>
+        <div className="flex gap-2">{Object.entries(SEVERITY).map(([value, label]) =>
+          <ConditionChip key={value} disabled={saving} selected={current.severity === value}
+            onClick={() => setDraft({ ...current, severity: current.severity === value ? null : value })}>{label}</ConditionChip>
+        )}</div>
+      </fieldset>}
       <fieldset className="min-w-0">
         <legend className="mb-2 text-[14px] font-black text-[#203F36]">今の気分 <span className="ml-1 text-xs font-medium text-slate-500">任意</span></legend>
         <div className="flex flex-wrap gap-2">

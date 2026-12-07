@@ -5,7 +5,10 @@ import {
   nowJstParts,
   toJstISODate,
 } from "@/lib/radar_v1/timeJST";
-import { ensureForecastBundle } from "@/lib/radar_v1/ensureForecastBundle";
+import { buildOutlook, withinForecastHorizon } from "@/lib/radar_v1/outlook";
+import { getRadarConstitutionProfile } from "@/lib/radar_v1/profileRepo";
+import { loadCheckInFeedback } from "@/lib/condition/checkInRepo";
+import { getModelCacheState, ensureForecastBundle } from "@/lib/radar_v1/ensureForecastBundle";
 import {
   getForecastBundle,
   getPrimaryRadarLocation,
@@ -175,8 +178,13 @@ export async function GET(req) {
     const { targetDate, mode } = decideTargetDateJST({ date: date || null });
     const relativeTargetMode = getRelativeTargetMode(targetDate);
 
+    const today = nowJstParts().isoDate;
+    if (targetDate > today && !withinForecastHorizon(targetDate, today)) {
+      return jsonUtf8({ ok: false, error: "予報の期間外です。" }, 400);
+    }
     if (cacheOnly) {
-      const existing = await getForecastBundle({ userId: user.id, targetDate });
+      const saved = await getForecastBundle({ userId: user.id, targetDate });
+      const existing = saved && targetDate >= today && getModelCacheState(saved).stale_model_version ? null : saved;
       const location = await getPrimaryRadarLocation({ userId: user.id });
       return jsonUtf8({
         ok: true,
@@ -228,6 +236,14 @@ export async function GET(req) {
       );
     }
 
+    if (targetDate > today && relativeTargetMode === "explicit") {
+      const [profile, checkInFeedback] = await Promise.all([
+        getRadarConstitutionProfile({ userId: user.id }), loadCheckInFeedback(user.id, today),
+      ]);
+      const forecast = await buildOutlook({ targetDate, location, profile, checkInFeedback });
+      return jsonUtf8({ ok: true, target_date: targetDate, target_mode: "future",
+        location: serializeDisplayableRadarLocation(location, "現在地付近"), forecast, care_plan: null });
+    }
     const bundle = await ensureForecastBundle({
       userId: user.id,
       targetDate,

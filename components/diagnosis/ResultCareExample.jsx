@@ -23,7 +23,8 @@ export default function ResultCareExample({ example, explanation = null }) {
       loading: "lazy",
     }),
     h("p", { className: "mt-2 text-[12px] font-medium leading-5 text-slate-500" }, example.guidance),
-    copy?.reason ? h("p", { className: "mt-3 text-[13px] font-bold leading-6 text-[#7B6588]", "data-mimoru-care-reason": true }, copy.reason) : null,
+    (copy?.reason || example.public_reason) ? h("p", { className: "mt-3 text-[13px] font-bold leading-6 text-[#7B6588]", "data-mimoru-care-reason": true }, copy?.reason || example.public_reason) : null,
+    h("p", { className: "mt-2 text-sm text-slate-700" }, example.check_prompt),
     h(CareExplanationDetails, { explanation: copy, title: "選んだ理由と取り入れ方" }),
   );
 }

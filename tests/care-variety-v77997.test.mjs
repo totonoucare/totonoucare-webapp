@@ -177,7 +177,7 @@ test('actual forecast generator passes the target date and account to tomorrow s
  const context={tcm_context:diff,mtest_context:{selected_line:'spleen_st',mode:'mother'},summary:{main_trigger:'temp'},weather_context:{},meta:{}};
  const dependencies={
   fetchMetnoLocationForecast:async()=>({data:{},meta:{}}),
-  normalizeMetnoForTargetDate:()=>({points:[{ts:'2026-10-14T12:00:00+09:00'}],previousNightBridgePoints:[]}),
+  hasPressureInterval:()=>false, normalizeMetnoForTargetDate:()=>({points:[{ts:'2026-10-14T12:00:00+09:00'}],previousNightBridgePoints:[]}),
   buildWeatherStress:()=>({}),buildWeatherStressV2:()=>({}),checkInWeatherTimeline:()=>[],RADAR_WEATHER_MODEL_VERSION:'fixture',
   getRadarConstitutionProfile:async()=>({core_code:'brake_batt_small'}),getReviewFeedback:async()=>null,
   buildRiskContext:()=>context,pickTcmPoints:async input=>{calls.push(input);return {points:[],meta:{}};},

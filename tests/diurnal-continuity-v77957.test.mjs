@@ -24,8 +24,8 @@ test('夕方へ1時間ずらした同じ昇温で、旧19点の段差を再発�
     assert.ok(values[i]>=values[i-1]);
     assert.ok(values[i]-values[i-1]<=8, JSON.stringify(values));
   }
-  assert.equal(score(12),25); // Ordinary daytime discount retained.
-  assert.equal(score(20),44); // Unexpected evening warming still counts fully.
+  assert.equal(score(12),0);
+  assert.equal(score(20),0);
 });
 
 test('朝・夕・日付境界の前後1分で、表示点数が急変しない（4体質・昇温／降温）',()=>{
