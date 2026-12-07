@@ -38,7 +38,7 @@ test("使い方ガイドは現行4タブ構成を使う", async () => {
 
 test("前夜・当日・提案以外のケア説明を自然な文脈にする", async () => {
   const text = await source("app/guide/GuideClient.jsx");
-  assert.match(text, /前日に表示された「明日に向けた今夜のケア」/);
+  assert.match(text, /明日以降：その日の気象に合わせた過ごし方/);
   assert.match(text, /前夜の「明日に向けたケア」/);
   assert.match(text, /提案以外のケアをした日は/);
   assert.doesNotMatch(text, /前日の明日カード/);

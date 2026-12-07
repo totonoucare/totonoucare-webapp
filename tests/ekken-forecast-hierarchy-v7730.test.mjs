@@ -57,8 +57,8 @@ test("forecast common knowledge follows the actual forecast hierarchy", () => {
   const model = forecastReasoning.RECORDS_FORECAST_MODEL_CONTEXT;
   assert.equal(model.personalization.universal_weather_share, 0.50);
   assert.equal(model.personalization.personal_affinity_share, 0.50);
-  assert.match(model.personalization.direction_modifier, /0\.06/);
-  assert.match(model.weather_events.overlap_rule, /一つの温熱環境/);
+  assert.match(model.personalization.direction_modifier, /10％/);
+  assert.match(model.weather_events.overlap_rule, /暑さ・寒さ・湿気・乾燥は環境欄/);
   assert.match(model.score_construction.overlap, /大きい方/);
   assert.match(model.trigger_selection.secondary, /0\.24/);
   assert.match(model.trigger_selection.secondary, /45％/);
@@ -111,8 +111,8 @@ test("forecast context does not invent missing reason trace", () => {
 });
 
 test("forecast engine persists an explanation trace without changing its public result fields", () => {
-  assert.match(personalizeSource, /function computeScore/);
-  assert.match(personalizeSource, /const scorePrecise = scoreTrace\.final_score_0_10/);
+  assert.match(personalizeSource, /function pressureDirectionMultiplier/);
+  assert.match(personalizeSource, /final_score_0_10: scorePrecise/);
   assert.match(personalizeSource, /reserve_scalar: scoreTrace\.reserve_scalar_applied/);
   assert.match(personalizeSource, /score_trace: scoreTrace/);
   assert.match(personalizeSource, /universal_weather_share: UNIVERSAL_SHARE/);

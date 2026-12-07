@@ -3,7 +3,7 @@
 // 体質情報がないため、反応の偏りと余力を中間に置いた参考体質で試算する。
 
 import { fetchMetnoLocationForecast } from "@/lib/radar_v1/metnoClient";
-import { normalizeMetnoForTargetDate } from "@/lib/radar_v1/metnoNormalize";
+import { hasPressureInterval, normalizeMetnoForTargetDate } from "@/lib/radar_v1/metnoNormalize";
 import { buildWeatherStressV2 } from "@/lib/radar_v1/weatherStressV2";
 import { personalizePublicForecastV2 } from "@/lib/radar_v1/personalizeForecastV2";
 import { getTriggerLabel } from "@/lib/radar_v1/copy";
@@ -57,7 +57,7 @@ export async function GET(req) {
       includePreviousNightBridge,
     });
 
-    if (!normalized.points.length) {
+    if (!hasPressureInterval(normalized)) {
       return jsonUtf8({ ok: false, error: "No forecast points available" }, 503);
     }
 
@@ -112,6 +112,7 @@ export async function GET(req) {
         trigger_factors: triggerFactors.length ? triggerFactors : [primaryTrigger],
         weather_load_groups: weatherLoadGroups,
         forecast_model_version: publicForecast.model_version,
+        vendor_meta: { pressure_windows: publicForecast.meta.score_trace.directional_loads, available_dates: normalized.availableDates },
         environmental_cautions: publicForecast.environmental_cautions || [],
       },
     });

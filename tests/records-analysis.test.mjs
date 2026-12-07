@@ -240,7 +240,7 @@ test("matched forecast comparisons keep similar trigger and score conditions tog
 
   const comparison = summary.matched_forecast_comparisons.find((item) => item.exact_trigger === "damp");
   assert.equal(comparison.score_band.label, "50〜59");
-  assert.equal(comparison.signal_label, "いたわり");
+  assert.equal(comparison.signal_label, "やや不安定");
   assert.equal(comparison.comparison_status, "early_comparison");
   assert.equal(comparison.care_days, 2);
   assert.equal(comparison.no_care_days, 2);

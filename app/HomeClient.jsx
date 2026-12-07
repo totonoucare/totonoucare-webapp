@@ -287,12 +287,12 @@ function buildFixedGuideText(bundle) {
   const label = factor?.label || triggerLabel(forecast.main_trigger, forecast.trigger_dir);
 
   if (forecast.signal === 2) {
-    return `今日は守りモード。${label}に備えて、予定は詰めすぎず余白を残そう。`;
+    return `今日は不安定。${label}に備えて、予定は詰めすぎず余白を残そう。`;
   }
   if (forecast.signal === 1) {
-    return `今日はいたわりモード。${label}を早めに逃がせるように、こまめに整えよう。`;
+    return `今日はやや不安定。${label}を早めに逃がせるように、こまめに整えよう。`;
   }
-  return `今日は安定モード。${label}だけ軽く見ながら、いつものペースで大丈夫。`;
+  return `今日は安定。${label}だけ軽く見ながら、いつものペースで大丈夫。`;
 }
 
 function ForecastOverviewCard({
@@ -1091,9 +1091,9 @@ export default function HomePage() {
 
     // The hero and every demo label refer to the same explicit tomorrow forecast.
     const botMessages = {
-      2: "明日は守りモード。予定に余裕を持って備えようね。",
-      1: "明日はいたわりモード。今から少しずつ整えておこう。",
-      0: "明日は安定モード。いつものペースで過ごせそう。",
+      2: "明日は不安定。予定に余裕を持って備えようね。",
+      1: "明日はやや不安定。今から少しずつ整えておこう。",
+      0: "明日は安定。いつものペースで過ごせそう。",
     };
     const botMessage = publicForecastLoading
       ? "明日の体調予報デモを確認中…"

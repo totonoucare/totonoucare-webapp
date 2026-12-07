@@ -40,6 +40,7 @@ import {
 import { WeatherIcon } from "@/components/illust/icons/weather";
 import { buildBaseCarePreferences } from "@/lib/diagnosis/v2/carePreferences";
 import { buildResultCareExample } from "@/lib/diagnosis/v2/resultCareExample";
+import ConstitutionGoals from "@/components/diagnosis/ConstitutionGoals";
 import ResultCareExample from "@/components/diagnosis/ResultCareExample";
 import CarePolicyCard from "@/components/diagnosis/ResultCarePolicyCard";
 import ConstitutionTypeOverview from "@/components/diagnosis/ConstitutionTypeOverview";
@@ -321,10 +322,10 @@ function weatherBody(key, symptomKey, coreCode, subCodes, pressureResponseDirect
   if (key === "pressure_down" || key === "pressure_up") {
     const physical = key === "pressure_up" ? "気圧が上がる変化" : "気圧が下がる変化";
     if (pressureResponseDirection === "accel") {
-      return `${physical}に揺さぶられた時、張り・力み・切り替えにくさとして表れやすい傾向です。気圧の向きではなく、あなたの体質による反応の仕方を重ねて見ています。`;
+      return `${physical}に揺さぶられた時、張り・力み・切り替えにくさとして表れやすい傾向です。`;
     }
     if (pressureResponseDirection === "brake") {
-      return `${physical}に揺さぶられた時、重だるさ・動き出しにくさとして表れやすい傾向です。気圧の向きではなく、あなたの体質による反応の仕方を重ねて見ています。`;
+      return `${physical}に揺さぶられた時、重だるさ・動き出しにくさとして表れやすい傾向です。`;
     }
     return `${physical}に揺さぶられた時、環境変化へ適応する疲れとして表れやすい傾向です。`;
   }
@@ -1085,6 +1086,9 @@ function ResultPage({ params }) {
                 <InsightPanel insight={resultInsight} part="weather" statusOnly />
                 <div className="text-[14px] leading-relaxed font-bold text-slate-700">
                   {weatherCompat.intro}
+                  <p className="mt-2">予報では、ふだんの体力が少なめの人は、気圧の上昇・低下の両方で負担をやや大きく見積もります。
+                    {computed?.axes?.reaction_score > 0 ? "アクセル傾向に応じて、気圧が下がる時間を少し強めに見ています。" :
+                      computed?.axes?.reaction_score < 0 ? "ブレーキ傾向に応じて、気圧が上がる時間を少し強めに見ています。" : "上昇と低下は同じ基準で見ています。"}</p>
                 </div>
 
                 <div>
@@ -1160,37 +1164,12 @@ function ResultPage({ params }) {
           {tab === "care" ? (
             <>
               <Card>
-                <CardHeader icon={<IconCompass />} title="整え方" sub="あなたに合う方針と、取り入れ方の例" />
+                <CardHeader icon={<IconCompass />} title="整え方" sub="次の体質チェックまでに、どう過ごしたいか" />
                 <div className="space-y-6 px-5 pb-8 pt-6 sm:px-6">
                   <InsightPanel insight={resultInsight} part="care" statusOnly />
-                  <p className="text-[14px] font-bold leading-7 text-slate-700">
-                    {carePreferences.summary}
-                  </p>
-
-                  <div>
-                    <div className="flex items-center gap-2.5 mb-4">
-                      <IconBolt className="h-5 w-5 text-[#e2aa3b]" />
-                      <h3 className="text-[16px] font-black text-slate-900">あなたに合う{carePreferences.items.length}つの方針</h3>
-                    </div>
-                    <div className="space-y-3" data-mimoru-care-connections>
-                      {carePreferences.items.map((item) => (
-                        <CarePolicyCard key={item.key} item={item} explanation={resultInsight.data?.care_connections?.find(row => row.key === item.key)?.explanation} />
-                      ))}
-                    </div>
-                  </div>
-
-                  {carePreferences.reasons?.length ? (
-                    <details className="border-t border-slate-100 pt-3">
-                      <summary className="cursor-pointer py-2 text-[13px] font-bold text-[var(--accent-ink)]">この整え方が合いやすい理由</summary>
-                      <div className="mt-3 grid gap-2">
-                        {carePreferences.reasons.map((reason, idx) => (
-                          <div key={idx} className="rounded-[18px] bg-white px-5 py-4 text-[14px] font-bold leading-6 text-slate-700 ring-1 ring-slate-200 shadow-sm">
-                            {reason}
-                          </div>
-                        ))}
-                      </div>
-                    </details>
-                  ) : null}
+                  <ConstitutionGoals key={id} resultId={id} answers={answers} computed={computed}
+                    createdAt={event?.created_at} token={session?.access_token} savedGoal={event?.goal}
+                    previous={event?.previous_goal} onSaved={goal => setEvent(current => ({ ...current, goal }))} />
 
                   <ResultCareExample example={careExample} explanation={resultInsight.data?.care_example} />
 

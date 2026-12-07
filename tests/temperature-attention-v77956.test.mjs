@@ -11,7 +11,7 @@ function temperature(result) {
 
 test('夏：夕方の大きな降温より、暑さが増す昼の注意時間を選ぶ', () => {
   const x = run(h => ({t:27+ramp(h,9,3,5)-ramp(h,15,3,8), d:14}),1,'fatigue',false);
-  assert.equal(x.score,39);
+  assert.equal(x.score,0);
   assert.ok(x.weather.channel_peaks.temp_down.strength > x.weather.channel_peaks.temp_up.strength);
   const group = temperature(x);
   assert.equal(group.direction,'mixed');
@@ -25,7 +25,7 @@ test('夏：夕方の大きな降温より、暑さが増す昼の注意時間�
 
 test('冬：冷え込みが強まる夜の時間を選ぶ', () => {
   const x = run(h => ({t:14+ramp(h,6,3,8)-ramp(h,16,4,10),d:5}),1,'fatigue',false);
-  assert.equal(x.score,39);
+  assert.equal(x.score,0);
   assert.equal(temperature(x).attention_direction,'down');
   assert.equal(temperature(x).peak_start,'20:00');
   assert.equal(temperature(x).peak_end,'23:00');
@@ -33,7 +33,7 @@ test('冬：冷え込みが強まる夜の時間を選ぶ', () => {
 
 test('日中の急な冷え込みにも追従し、夜へ固定しない', () => {
   const x = run(h => ({t:23-ramp(h,8,3,13),d:5}),1,'fatigue',false);
-  assert.equal(x.score,70);
+  assert.equal(x.score,0);
   assert.equal(temperature(x).attention_direction,'down');
   assert.equal(temperature(x).peak_start,'11:00');
 });

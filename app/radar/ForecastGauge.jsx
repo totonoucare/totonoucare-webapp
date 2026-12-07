@@ -1,5 +1,6 @@
 // app/radar/ForecastGauge.jsx
 "use client";
+import { stabilityPoints } from "@/lib/radar_v1/stability";
 
 import { useEffect, useRef, useState } from "react";
 import { GuideBotAvatar } from "@/components/illust/home/HeroGuideBot";
@@ -82,20 +83,20 @@ function getModeMeta(signal) {
   const level = Number(signal);
   if (level === 2) {
     return {
-      label: "守りモード",
+      label: "不安定",
       shortLabel: "守り",
       caption: "無理せず守りたい日",
     };
   }
   if (level === 1) {
     return {
-      label: "いたわりモード",
+      label: "やや不安定",
       shortLabel: "いたわり",
       caption: "いたわりたい日",
     };
   }
   return {
-    label: "安定モード",
+    label: "安定",
     shortLabel: "安定",
     caption: "気象負担は小さめ",
   };
@@ -160,7 +161,7 @@ export function ForecastGauge({
   coreCode = null,
   coreLabel = "",
 }) {
-  const safeScore = Math.max(0, Math.min(10, Number(score) || 0));
+  const safeScore = (stabilityPoints(score) ?? 0) / 10;
   const animatedScore = useResetAnimatedNumber(safeScore, 1150, animationKey);
   const [settled, setSettled] = useState(false);
   const level = Number(signal);
@@ -210,14 +211,14 @@ export function ForecastGauge({
       ? "rgba(226,174,69,0.14)"
       : "rgba(102,185,163,0.13)";
 
-  const stableEnd = scoreToAngle(4);
-  const cautionEnd = scoreToAngle(7);
+  const stableEnd = scoreToAngle(3);
+  const cautionEnd = scoreToAngle(6);
 
   const bubblePos = polarToCartesian(cx, cy, bubbleRadius, valueAngle);
   const startLabelPos = polarToCartesian(cx, cy, rangeRadius + 10, gaugeStart);
   const midLabelPos = polarToCartesian(cx, cy, rangeRadius + 12, scoreToAngle(5));
   const endLabelPos = polarToCartesian(cx, cy, rangeRadius + 10, gaugeEnd);
-  const modePillLabel = settled ? mode.caption : "警戒度を確認中";
+  const modePillLabel = settled ? mode.caption : "安定度を確認中";
 
   return (
     <div className="relative mx-auto w-full max-w-[312px] sm:max-w-[326px]">
@@ -294,7 +295,7 @@ export function ForecastGauge({
           <path
             d={describeArc(cx, cy, rangeRadius, gaugeStart, stableEnd)}
             fill="none"
-            stroke="rgba(102,185,163,0.72)"
+            stroke="rgba(227,137,73,0.72)"
             strokeWidth="7"
             strokeLinecap="round"
           />
@@ -308,7 +309,7 @@ export function ForecastGauge({
           <path
             d={describeArc(cx, cy, rangeRadius, cautionEnd, gaugeEnd)}
             fill="none"
-            stroke="rgba(227,137,73,0.72)"
+            stroke="rgba(102,185,163,0.72)"
             strokeWidth="7"
             strokeLinecap="round"
           />
@@ -330,7 +331,7 @@ export function ForecastGauge({
             filter={`url(#gauge-shadow-${signal})`}
           />
 
-          {[0, 4, 7, 10].map((value) => {
+          {[0, 3, 6, 10].map((value) => {
             const angle = scoreToAngle(value);
             const inner = polarToCartesian(cx, cy, innerRadius + 4, angle);
             const outer = polarToCartesian(cx, cy, guideRadius - 4, angle);
@@ -370,7 +371,7 @@ export function ForecastGauge({
             letterSpacing="0.08em"
             fill="rgba(100,116,139,0.72)"
           >
-            体調警戒度
+            体調安定度
           </text>
           <text
             x={170}
@@ -395,7 +396,7 @@ export function ForecastGauge({
             fontWeight="900"
             fill="rgba(148,163,184,0.88)"
           >
-            安定
+            不安定
           </text>
           <text
             x={midLabelPos.x}
@@ -405,7 +406,7 @@ export function ForecastGauge({
             fontWeight="900"
             fill="rgba(148,163,184,0.88)"
           >
-            いたわり
+            やや不安定
           </text>
           <text
             x={endLabelPos.x}
@@ -415,7 +416,7 @@ export function ForecastGauge({
             fontWeight="900"
             fill="rgba(100,116,139,0.82)"
           >
-            守り
+            安定
           </text>
         </svg>
 

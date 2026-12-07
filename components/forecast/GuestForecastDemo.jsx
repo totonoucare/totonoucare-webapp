@@ -66,7 +66,7 @@ export default function GuestForecastDemo({ title, bundle, loading, onStart }) {
 
         <div
           role="img"
-          aria-label={`参考体質の明日の体調警戒度 ${Math.round(scoreToPercent(score))}／100、${mode}`}
+          aria-label={`参考体質の明日の体調安定度 ${Math.round(scoreToPercent(score))}／100、${mode}`}
           className="mt-3 [&_.backdrop-blur-sm]:whitespace-nowrap"
         >
           <ForecastGauge
@@ -80,7 +80,7 @@ export default function GuestForecastDemo({ title, bundle, loading, onStart }) {
         <WeatherInfluences groups={weatherGroups} dayLabel="明日" signal={forecast.signal} compact />
 
         <div className="mt-4 rounded-[18px] bg-white/70 px-3 py-3 text-[12px] font-bold leading-6 text-slate-600 ring-1 ring-black/5">
-          体質チェックをすると、あなたに合わせた明日の体調予報とケアを確認できます。
+          体質チェックをすると、あなたに合わせた明日の体調予報と過ごし方を確認できます。
         </div>
       </div>
     </button>

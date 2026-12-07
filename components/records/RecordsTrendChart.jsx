@@ -1,5 +1,6 @@
 "use client";
 
+import { asStabilityChartPoint } from "@/lib/radar_v1/stability";
 import { useEffect, useMemo, useState } from "react";
 import {
   RECORD_DOMAIN_OPTIONS,
@@ -17,9 +18,9 @@ const ACTUAL_META = {
 };
 
 const FORECAST_BANDS = [
-  { key: "guard", label: "守り", min: 70, max: 100, surface: "#FDEBE5", ink: "#B75C3E" },
-  { key: "care", label: "いたわり", min: 40, max: 70, surface: "#FFF4DE", ink: "#A56C18" },
-  { key: "stable", label: "安定", min: 0, max: 40, surface: "#EAF7F1", ink: "#2F816E" },
+  { key: "guard", label: "不安定", min: 0, max: 30, surface: "#FDEBE5", ink: "#B75C3E" },
+  { key: "care", label: "やや不安定", min: 30, max: 60, surface: "#FFF4DE", ink: "#A56C18" },
+  { key: "stable", label: "安定", min: 60, max: 100, surface: "#EAF7F1", ink: "#2F816E" },
 ];
 
 const PATTERN_FILTERS = [
@@ -97,7 +98,7 @@ export default function RecordsTrendChart({
   periodDays = 30,
   onSelectDate,
 }) {
-  const points = useMemo(() => buildChartPoints(rows, periodDays), [rows, periodDays]);
+  const points = useMemo(() => buildChartPoints(rows, periodDays).map(asStabilityChartPoint), [rows, periodDays]);
   const patternGroups = useMemo(() => buildForecastPatternGroups(rows), [rows]);
   const patternCounts = useMemo(() => patternCountMap(patternGroups), [patternGroups]);
   const [activeFilter, setActiveFilter] = useState("all");
@@ -144,7 +145,7 @@ export default function RecordsTrendChart({
     <div className="overflow-hidden rounded-[26px] bg-white ring-1 ring-[#DCE8DD] shadow-[0_16px_34px_-30px_rgba(15,23,42,0.34)]">
       <div className="border-b border-[#EEF3EF] px-4 py-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[12px] font-black text-slate-500">
-          <span className="text-slate-700">体調警戒度 0〜100</span>
+          <span className="text-slate-700">体調安定度 0〜100</span>
           {FORECAST_BANDS.slice().reverse().map((band) => (
             <span key={band.key} className="inline-flex items-center gap-1">
               <span className="h-2.5 w-2.5 rounded-[3px]" style={{ backgroundColor: band.surface, border: `1px solid ${band.ink}` }} />
@@ -155,8 +156,8 @@ export default function RecordsTrendChart({
         </div>
         <div className="mt-1 text-[12px] font-bold leading-4 text-slate-400">
           {isWeekly
-            ? "週ごとの体調警戒度の平均と範囲、実感の日数、ケア日数を重ねています。"
-            : "体調警戒度と実感は別の尺度です。同じ日付で、予報→ケア→実感の流れを見比べます。"}
+            ? "週ごとの体調安定度の平均と範囲、実感の日数、ケア日数を重ねています。"
+            : "体調安定度と実感は別の尺度です。同じ日付で、予報→ケア→実感の流れを見比べます。"}
         </div>
 
         <div className="mt-3">
@@ -198,8 +199,8 @@ export default function RecordsTrendChart({
           style={{ width: axisWidth }}
           aria-hidden="true"
         >
-          <span className="absolute left-2 top-2 text-[12px] font-black leading-3 text-slate-400">体調<br />警戒度</span>
-          {[100, 70, 40, 0].map((value) => (
+          <span className="absolute left-2 top-2 text-[12px] font-black leading-3 text-slate-400">体調<br />安定度</span>
+          {[100, 60, 30, 0].map((value) => (
             <span key={value} className="absolute right-2 text-[12px] font-extrabold text-slate-400" style={{ top: yForForecast(value) - 6 }}>{value}</span>
           ))}
           <span className="absolute right-2 text-[12px] font-black text-slate-400" style={{ top: triggerY - 7 }}>主因</span>
@@ -217,7 +218,7 @@ export default function RecordsTrendChart({
             className="h-[404px]"
             style={{ width, minWidth: width }}
             role="img"
-            aria-label="体調警戒度、天気ストレス、実感、ケアを同じ日付で表示した推移"
+            aria-label="体調安定度、天気ストレス、実感、ケアを同じ日付で表示した推移"
           >
             {FORECAST_BANDS.map((band) => (
               <rect
@@ -249,8 +250,8 @@ export default function RecordsTrendChart({
               );
             })}
 
-            {[100, 70, 40, 0].map((value) => (
-              <line key={`forecast-${value}`} x1={left} x2={width - right} y1={yForForecast(value)} y2={yForForecast(value)} stroke="#D8E4DD" strokeWidth="1" strokeDasharray={value === 70 || value === 40 ? "4 3" : "2 5"} />
+            {[100, 60, 30, 0].map((value) => (
+              <line key={`forecast-${value}`} x1={left} x2={width - right} y1={yForForecast(value)} y2={yForForecast(value)} stroke="#D8E4DD" strokeWidth="1" strokeDasharray={value === 60 || value === 30 ? "4 3" : "2 5"} />
             ))}
 
             {points.map((point, index) => {
@@ -375,8 +376,8 @@ export default function RecordsTrendChart({
               </div>
               <div className="mt-1 text-[14px] font-bold leading-5 text-slate-600">
                 {selectedPoint.is_aggregate
-                  ? `体調警戒度 平均${formatForecastValue(selectedPoint.forecast)}/100${selectedPoint.forecast_min != null ? `（${formatForecastValue(selectedPoint.forecast_min)}〜${formatForecastValue(selectedPoint.forecast_max)}）` : ""}・${actualSummary(selectedPoint)}`
-                  : `体調警戒度：${formatForecastValue(selectedPoint.forecast)}/100${selectedPoint.forecast_severity == null ? "" : `（${signalLabel(selectedPoint.forecast_severity)}）`}・実感：${ACTUAL_META[selectedPoint.actual_severity]?.symbol || "－"} ${ACTUAL_META[selectedPoint.actual_severity]?.label || "未記録"}`}
+                  ? `体調安定度 平均${formatForecastValue(selectedPoint.forecast)}/100${selectedPoint.forecast_min != null ? `（${formatForecastValue(selectedPoint.forecast_min)}〜${formatForecastValue(selectedPoint.forecast_max)}）` : ""}・${actualSummary(selectedPoint)}`
+                  : `体調安定度：${formatForecastValue(selectedPoint.forecast)}/100${selectedPoint.forecast_severity == null ? "" : `（${signalLabel(selectedPoint.forecast_severity)}）`}・実感：${ACTUAL_META[selectedPoint.actual_severity]?.symbol || "－"} ${ACTUAL_META[selectedPoint.actual_severity]?.label || "未記録"}`}
               </div>
               <div className="mt-1 text-[12px] font-bold leading-4 text-slate-400">
                 主な天気ストレス：{selectedPoint.trigger_label || "記録なし"}

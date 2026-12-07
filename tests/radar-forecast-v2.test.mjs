@@ -153,7 +153,7 @@ test("pressure reversal is one event rather than down plus up", () => {
   assert.ok(result.event_strengths.pressure_shift <= 1);
   assert.equal(
     [result.pressure_down_strength, result.pressure_up_strength].filter((value) => value > 0).length,
-    1,
+    2,
   );
 });
 
@@ -430,11 +430,11 @@ test("steady summer burden does not force every profile or the public demo into 
 
   assert.ok(publicForecast.score_precise_0_10 < 7);
   assert.ok(sensitive.score_precise_0_10 < 7);
-  assert.ok(sensitive.score_precise_0_10 - resilient.score_precise_0_10 >= 0.5);
+  assert.equal(sensitive.score_precise_0_10, resilient.score_precise_0_10);
   assert.equal(publicForecast.meta.forecast_model.personalized, false);
 });
 
-test("the six continuous core combinations do not collapse to one summer score", () => {
+test("all six types remain stable in steady pressure on a hot day", () => {
   const stress = weather.buildWeatherStressV2({
     points: dailyTemperaturePoints({ min: 28, max: 35, dewPoint: 24 }),
   });
@@ -464,12 +464,10 @@ test("the six continuous core combinations do not collapse to one summer score",
     }
   }
 
-  assert.ok(Math.max(...scores) - Math.min(...scores) >= 1);
-  assert.ok(new Set(scores).size >= 3);
-  assert.ok(scores[0] - scores[2] >= 0.5);
+  assert.deepEqual(scores, [0, 0, 0, 0, 0, 0]);
 });
 
-test("truly extreme steady heat keeps a guard floor without needing a weather change", () => {
+test("extreme heat keeps its own environmental caution on a stable pressure day", () => {
   const stress = weather.buildWeatherStressV2({
     points: dailyTemperaturePoints({ min: 40, max: 40, dewPoint: 25 }),
   });
@@ -477,8 +475,8 @@ test("truly extreme steady heat keeps a guard floor without needing a weather ch
 
   assert.equal(stress.temperature_shift_strength, 0);
   assert.ok(stress.heat_strength >= 0.98);
-  assert.ok(publicForecast.score_precise_0_10 >= 7);
-  assert.ok(publicForecast.meta.score_trace.score_components.universal_extreme_floor >= 6.5);
+  assert.equal(publicForecast.score_precise_0_10, 0);
+  assert.ok(publicForecast.environmental_cautions.some(item => item.key === "extreme_heat_40"));
 });
 
 test("steady but non-extreme winter weather does not become a permanent guard alert", () => {
@@ -563,7 +561,7 @@ test("absolute temperature cautions are separate from the constitution score", (
 
   assert.equal(hot.environmental_cautions[0]?.key, "extreme_heat_35");
   assert.equal(critical.environmental_cautions[0]?.key, "extreme_heat_40");
-  assert.equal(ordinary.environmental_cautions.length, 0);
+  assert.ok(ordinary.environmental_cautions.some(item => item.key === "humid_heat"));
   assert.equal(cold.environmental_cautions[0]?.key, "extreme_cold");
   assert.equal(hot.environmental_cautions[0]?.official_alert, false);
   assert.equal(hot.meta.extreme_environment.independent_from_yuragi_score, true);
@@ -686,7 +684,7 @@ test("reaction axis keeps modest heat-dry and cold-damp priors", () => {
   assert.ok(brake.meta.exact_affinity_weights.damp > accel.meta.exact_affinity_weights.damp);
 });
 
-test("all six material scores are retained while the score uses three weather groups", () => {
+test("all six material scores are retained along with the two directional pressure loads", () => {
   const stress = weather.buildWeatherStressV2({
     points: linearPoints({
       start: 6,
@@ -702,8 +700,8 @@ test("all six material scores are retained while the score uses three weather gr
   assert.equal(Object.keys(result.meta.manifestation.material_scores).length, 6);
   assert.equal(result.meta.manifestation.material_ranking.length, 6);
   assert.deepEqual(
-    result.meta.score_trace.weather_group_contributions.map((item) => item.group).sort(),
-    ["moisture", "pressure", "temperature"],
+    result.meta.score_trace.directional_loads.map((item) => item.direction).sort(),
+    ["down", "up"],
   );
 });
 
@@ -862,7 +860,7 @@ test("constitution care tab states the seven care goals in plain current languag
   assert.equal(preferences.summary, "重だるさをためず、疲れを増やさない整え方が合いやすいです。");
   assert.equal(constitutionCare.getCarePolicyDefinition("meguraseru").guide, "気・血の滞りを整え、巡りを促す");
   assert.equal(constitutionCare.getCarePolicyDefinition("sasaeru").guide, "体を働かせる力を補う");
-  assert.match(resultPageSource, /この整え方が合いやすい理由/);
+  assert.match(resultPageSource, /<ConstitutionGoals/);
   assert.match(resultPageSource, /<ResultCareExample example=\{careExample\}/);
   assert.match(resultPageSource, /食材・飲み物・ツボ・過ごし方/);
   assert.doesNotMatch(resultPageSource, /パーソナルケアショップでのアイテム選び/);
@@ -903,6 +901,6 @@ test("temperature wording separates change absolute load and safety caution", ()
   assert.match(radarUtilsSource, /if \(direction === "down"\) return "気温低下"/);
   assert.match(radarUtilsSource, /return "寒暖差"/);
   assert.doesNotMatch(radarUtilsSource, /気温差/);
-  assert.match(radarPageSource, /体質別予報とは別の気温注意/);
-  assert.match(radarPageSource, /公的な警戒アラートではありません/);
+  assert.match(radarPageSource, /この日の環境と過ごし方/);
+  assert.match(radarPageSource, /気象予報をもとにした目安/);
 });

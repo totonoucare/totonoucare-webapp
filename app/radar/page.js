@@ -197,9 +197,34 @@ function CareActionButton({ checked, saving, disabled, onClick, compact = false,
   );
 }
 
+function PressureWindows({ windows, coarse }) {
+  const events = (windows || []).filter((item, i, list) => item.peak && item.strength >= 0.08 &&
+    (i === 0 || (item.strength >= 0.3 && item.strength >= list[0].strength * 0.5)));
+  return events.map(({ direction, peak }) => {
+    const hour = Number(peak.end.split(":")[0]);
+    const period = ["未明", "午前", "午後", "夜"][Math.floor(hour / 6) % 4];
+    return <p key={direction} className="mt-2 text-center text-sm font-bold">
+      気圧{direction === "down" ? "低下" : "上昇"} · {coarse ? period : `${peak.start}〜${peak.end}`}
+    </p>;
+  });
+}
+
+function DayAdvice({ signal, cautions, available, coreCode, windows }) {
+  const strongest = windows?.[0];
+  const timing = strongest?.peak && strongest.strength >= 0.3
+    ? `${["未明", "午前", "午後", "夜"][Math.floor(Number(strongest.peak.end.slice(0, 2)) / 6) % 4]}に気圧が${strongest.direction === "up" ? "上がる" : "下がる"}見込みです。` : "";
+  const advice = Number(signal) > 0 ? "気圧が動く時間帯は、移動や用事の間に休憩を取れる予定にしておきましょう。" :
+    "気圧の変化は穏やかな見込みです。いつものペースを目安に予定を組みましょう。";
+  return <section><h2 id="daily-care-heading" className="text-lg font-bold">この日の過ごし方</h2>
+    {available && <p className="mt-2">{timing}{advice}
+      {Number(signal) > 0 && coreCode?.endsWith("_small") && "用事が続く日は、移動のあとに座れる時間を確保しておきましょう。"}</p>}{cautions[0] && <p className="mt-2">{cautions[0].detail}</p>}
+  </section>;
+}
+
 function normalizeRadarTargetDate(date) {
-  const { today, tomorrow } = getJstTodayTomorrow();
-  return date === today ? today : tomorrow;
+  const { today } = getJstTodayTomorrow();
+  const offset = (Date.parse(date) - Date.parse(today)) / 86400000;
+  return Number.isInteger(offset) && offset >= 0 && offset <= 9 ? date : today;
 }
 
 function RadarContentLoadingCards({ mode = "today", kind = "forecast" }) {
@@ -208,12 +233,12 @@ function RadarContentLoadingCards({ mode = "today", kind = "forecast" }) {
     ? "地域の予報を更新中"
     : mode === "today"
       ? "今日の体調予報を確認中"
-      : "明日の体調予報を確認中";
+      : "選んだ日の体調予報を確認中";
   const lead = isLocationRefresh
     ? "新しい地域の天気と、体質への響き方を確認しています。"
     : mode === "today"
       ? "今日の予報とケアを読み込んでいます。"
-      : "明日の予報と今夜からのケアを読み込んでいます。";
+      : "選んだ日の気象予報と過ごし方を読み込んでいます。";
 
   return (
     <div className="space-y-6">
@@ -775,7 +800,7 @@ export default function RadarPage() {
     }
   }
 
-  const dateTabs = useMemo(() => buildRadarDateTabs(), []);
+  const dateTabs = buildRadarDateTabs(bundle?.forecast?.vendor_meta?.available_dates);
   const todayTomorrow = getJstTodayTomorrow();
   const activeTargetDate = selectedTargetDate || bundle?.target_date || todayTomorrow.tomorrow;
   const bundleTargetDate = bundle?.target_date || "";
@@ -927,7 +952,7 @@ export default function RadarPage() {
   const completedCare = completedCareState?.key === completedCareKey ? completedCareState.actions : null;
   const carePlan = useMemo(
     () => {
-      if (selectedIsToday && !checkIn) return null;
+      if (!selectedIsToday || !checkIn) return null;
       return resolveDisplayedCarePlan({
         lifestyleScene,
         completedCare: completedCare || [],
@@ -1370,7 +1395,7 @@ export default function RadarPage() {
               今日・明日の体調予報を表示します。
             </div>
             <div className="relative z-10 mt-3 text-[14px] font-bold leading-6 text-slate-600">
-              体調予報ページでは、体質チェックの結果と地域の気圧・気温・湿度を組み合わせて、今日・明日の体調予報と先回りケアを出します。
+              体調予報ページでは、体質チェックの結果と地域の気圧・気温・湿度を組み合わせて、日ごとの安定度と過ごし方をお伝えします。
             </div>
           </div>
 
@@ -1430,7 +1455,7 @@ export default function RadarPage() {
                 {RADAR_LOADING_HINTS[loadingHintIndex] || RADAR_LOADING_HINTS[0]}
               </div>
               <div className="mt-3 text-[14px] font-bold leading-6 text-slate-600">
-                体質と気象の重なりを見て、明日の体調予報と先回りケアを組み立てています。
+                選んだ日の気圧の変化と体質から、安定度を計算しています。
               </div>
               <div className="mt-5 h-2 w-full overflow-hidden rounded-full bg-white/80 ring-1 ring-black/5">
                 <div className="h-full w-1/3 animate-[pulse_1.4s_ease-in-out_infinite] rounded-full bg-[var(--accent-ink)]/55" />
@@ -1603,21 +1628,25 @@ export default function RadarPage() {
                         signalDotClass(forecast.signal),
                       ].join(" ")}
                     />
-                    {forecastModeLabel}
+                    {forecast.vendor_meta?.pressure_available === false ? "データ不足" : forecastModeLabel}
                   </span>
                 </div>
 
                 <div className="relative mt-4">
                   <div className="relative mx-auto max-w-[420px] px-1">
-                    <ForecastGauge
+                    {selectedIsToday && currentCareActionKeys.size > 0 && <span className="block text-center text-xs font-bold text-[#24564C]">✓ 今日のケアを実施</span>}
+                    {forecast.vendor_meta?.pressure_available === false ? <p className="p-4 text-center">気圧の変化を計算できる予報データがまだありません。</p> : <ForecastGauge
                       score={forecast.score_display_0_10 ?? forecast.score_precise_0_10 ?? forecast.score_0_10}
                       signal={forecast.signal}
                       animationKey={`${bundle?.target_date || ""}-${forecast.score_display_0_10 ?? forecast.score_precise_0_10 ?? forecast.score_0_10}-${forecast.signal}-${triggerKey}-${coreCode || "guide"}`}
                       coreCode={coreCode}
                       coreLabel={coreLabel?.title || ""}
-                    />
+                    />}
+                    <p className="text-center text-xs text-slate-600">体調安定度レーダーは、気圧の変化と体質から見た一日の予報です。</p>
+                    <PressureWindows windows={forecast.vendor_meta?.pressure_windows} coarse={displayDateMode === "future"} />
 
-                    <WeatherInfluences groups={weatherLoadGroups} dayLabel={displayDateMode === "tomorrow" ? "明日" : "今日"} signal={forecast.signal} />
+
+                    <WeatherInfluences groups={weatherLoadGroups} coarse={displayDateMode === "future"} dayLabel={selectedIsToday ? "今日" : displayDateMode === "future" ? "この日" : "明日"} signal={forecast.signal} />
 
                     {environmentalCautions.length > 0 ? (
                       <div className="mt-3 grid gap-2">
@@ -1651,14 +1680,14 @@ export default function RadarPage() {
                             </summary>
                             <div className="border-t border-current/10 px-4 pb-3 pt-2.5">
                               <div className="text-[12px] font-black tracking-[0.08em] opacity-70">
-                                体質別予報とは別の気温注意
+                                この日の環境と過ごし方
                               </div>
                               <div className="mt-1 text-[12px] font-bold leading-5 opacity-85">
                                 {caution.detail}
                               </div>
                               {!caution.officialAlert ? (
                                 <div className="mt-1.5 text-[12px] font-bold opacity-65">
-                                  最高・最低気温による独自の注意です。公的な警戒アラートではありません。
+                                  気象予報をもとにした目安です。
                                 </div>
                               ) : null}
                             </div>
@@ -1682,12 +1711,13 @@ export default function RadarPage() {
               careTone.ring,
             ].join(" ")}
           >
-            <DailyCareIntro
+            {selectedIsToday ? <DailyCareIntro
               groups={weatherLoadGroups} signal={forecast.signal}
               tomorrow={!selectedIsToday} trial={isTrialForecast}
               yesterdayCheckIn={selectedIsToday ? readyCheckIn?.yesterdayCheckIn : null}
               careReady={careReady}
-            />
+            /> : <DayAdvice coreCode={coreCode} windows={forecast.vendor_meta?.pressure_windows} signal={forecast.signal} cautions={environmentalCautions} available={forecast.vendor_meta?.pressure_available !== false} />}
+            {selectedIsToday && currentCareActionKeys.size > 0 && <p role="status" className="my-3 rounded-2xl bg-[#EAF7F1] p-3 text-sm font-bold text-[#24564C]">ミモル「今日のケアを記録したよ」</p>}
 
             {selectedIsToday ? <DailyCheckInCard key={checkInKey} checkIn={checkIn}
               recentSymptoms={readyCheckIn?.recent || []}
