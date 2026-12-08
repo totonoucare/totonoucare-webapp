@@ -112,7 +112,12 @@ export async function GET(req) {
         trigger_factors: triggerFactors.length ? triggerFactors : [primaryTrigger],
         weather_load_groups: weatherLoadGroups,
         forecast_model_version: publicForecast.model_version,
-        vendor_meta: { pressure_windows: publicForecast.meta.score_trace.directional_loads, available_dates: normalized.availableDates },
+        vendor_meta: {
+          pressure_windows: publicForecast.meta.score_trace.directional_loads,
+          pressure_available: hasPressureInterval(normalized),
+          available_dates: normalized.availableDates,
+          point_count: normalized.points.length,
+        },
         environmental_cautions: publicForecast.environmental_cautions || [],
       },
     });

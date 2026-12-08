@@ -1173,7 +1173,7 @@ export function getForecastEnvironmentalCautions(forecast) {
     .filter((item) => item?.key && item?.label)
     .map((item) => ({
       ...item,
-      level: item.level === "critical" ? "critical" : "high",
+      level: ["high", "critical"].includes(item.level) ? item.level : "moderate",
       officialAlert: Boolean(item.official_alert),
     }));
 }
@@ -1873,10 +1873,10 @@ function addTomorrowComparisonLead(lead, mode, comparison = null) {
   // 0〜10の内部値で0.5未満（表示上5ポイント未満）は体感上の誤差として扱う。
   const delta = currentScore - todayScore;
   const prefix = delta >= 0.5
-    ? "明日は今日より安定度が低い見込み。"
+    ? "明日は今日より崩れやすい見込み。"
     : delta <= -0.5
-      ? "明日は今日より安定度が高い見込み。"
-      : "明日の安定度は今日とほぼ同じ。";
+      ? "明日は今日より崩れにくい見込み。"
+      : "明日の崩れやすさは今日とほぼ同じ。";
 
   const weatherComparison = getTomorrowWeatherComparison(
     comparison?.currentWeatherGroups,

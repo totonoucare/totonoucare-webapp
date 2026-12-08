@@ -178,9 +178,9 @@ test('food and drink records preserve the displayed explanation revision and the
 
 test('notification settings display the public scale while preserving the internal threshold',async()=>{
   assert.equal(policy.DEFAULT_NOTIFICATION_MIN_SCORE,4);
-  assert.equal(policy.notificationThresholdLabel(),'体調安定度が60点以下');
-  assert.equal(policy.notificationThresholdLabel(6),'体調安定度が40点以下');
-  for(const value of [null,'',undefined,'bad',40])assert.equal(policy.notificationThresholdLabel(value),'体調安定度が60点以下');
+  assert.equal(policy.notificationThresholdLabel(),'からだの崩れやすさが40点以上');
+  assert.equal(policy.notificationThresholdLabel(6),'からだの崩れやすさが60点以上');
+  for(const value of [null,'',undefined,'bad',40])assert.equal(policy.notificationThresholdLabel(value),'からだの崩れやすさが40点以上');
   for(const file of ['app/settings/page.js','components/pwa/PushNotificationPrompt.jsx']){
     const source=await fs.readFile(new URL('../'+file,import.meta.url),'utf8');
     assert.doesNotMatch(source,/体調警戒度が4点|\$\{minScore\}点|\{minScore\}点/);

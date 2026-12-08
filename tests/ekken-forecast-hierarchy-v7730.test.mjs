@@ -69,7 +69,7 @@ test("forecast common knowledge follows the actual forecast hierarchy", () => {
 test("computed forecast context keeps primary, secondary, affinity and reserve roles separate", () => {
   const context = forecastReasoning.buildForecastReasoningContext(sampleForecast);
   assert.equal(context.hierarchy_role, "weather_events_to_constitution_expression_to_reserve_to_mode_to_care");
-  assert.equal(context.result.mode_label, "いたわり");
+  assert.equal(context.result.mode_label, "やや不安定");
   assert.equal(context.result.primary.label, "湿気");
   assert.equal(context.result.secondary.label, "低温");
   assert.equal(context.personalization.formula.includes("0.62"), true);

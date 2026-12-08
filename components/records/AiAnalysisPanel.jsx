@@ -694,7 +694,7 @@ export default function AiAnalysisPanel({
               </div>
             ) : null}
             {!rangeLoading ? <RecordsTrendChart rows={bundle?.rows || []} periodDays={range.days} onSelectDate={onSelectDate} /> : null}
-            <div className="text-[12px] font-bold leading-5 text-slate-400">体調安定度は、実感に合わせて後から書き換えない予報です。詳しいグラフでは、天気ストレスや似た条件の日も確認できます。</div>
+            <div className="text-[12px] font-bold leading-5 text-slate-400">からだの崩れやすさは、実感に合わせて後から書き換えない予報です。詳しいグラフでは、天気ストレスや似た条件の日も確認できます。</div>
           </div>
         </details>
       </section>

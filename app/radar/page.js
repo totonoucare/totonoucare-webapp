@@ -13,7 +13,9 @@ import FoodCombinationCard from "./FoodCombinationCard";
 import CareExplanationDetails from "@/components/mimoru/CareExplanationDetails";
 import { buildCareExplanationTargets, foodExplanationTarget } from "@/lib/radar_v1/careExplanationTargets";
 import DrinkCareCard from "./DrinkCareCard";
-import WeatherInfluences from "@/components/forecast/WeatherInfluences";
+import ForecastPressureDetails from "@/components/forecast/ForecastPressureDetails";
+import ForecastEnvironment from "@/components/forecast/ForecastEnvironment";
+import { buildEnvironmentPresentation } from "@/lib/radar_v1/environmentPresentation";
 import ForecastHeaderControls from "@/components/forecast/ForecastHeaderControls";
 import useForecastCareNavigation from "@/components/forecast/useForecastCareNavigation";
 import { getCareMovementImage } from "@/lib/radar_v1/careMovementImages";
@@ -31,7 +33,6 @@ import { CoreIllust } from "@/components/illust/core";
 import Button from "@/components/ui/Button";
 import { WeatherIcon } from "@/components/illust/icons/weather";
 import {
-  IconAttention,
   IconBolt,
   IconRadar,
   IconRipple,
@@ -63,7 +64,6 @@ import {
   deriveCarePolicies,
   getCareItemHint,
   getDateModeLabel,
-  getForecastWeatherLoadGroups,
   getForecastEnvironmentalCautions,
   getForecastModeLabel,
   getForecastTriggerFactors,
@@ -197,28 +197,24 @@ function CareActionButton({ checked, saving, disabled, onClick, compact = false,
   );
 }
 
-function PressureWindows({ windows, coarse }) {
-  const events = (windows || []).filter((item, i, list) => item.peak && item.strength >= 0.08 &&
-    (i === 0 || (item.strength >= 0.3 && item.strength >= list[0].strength * 0.5)));
-  return events.map(({ direction, peak }) => {
-    const hour = Number(peak.end.split(":")[0]);
-    const period = ["未明", "午前", "午後", "夜"][Math.floor(hour / 6) % 4];
-    return <p key={direction} className="mt-2 text-center text-sm font-bold">
-      気圧{direction === "down" ? "低下" : "上昇"} · {coarse ? period : `${peak.start}〜${peak.end}`}
-    </p>;
-  });
-}
-
-function DayAdvice({ signal, cautions, available, coreCode, windows }) {
-  const strongest = windows?.[0];
-  const timing = strongest?.peak && strongest.strength >= 0.3
-    ? `${["未明", "午前", "午後", "夜"][Math.floor(Number(strongest.peak.end.slice(0, 2)) / 6) % 4]}に気圧が${strongest.direction === "up" ? "上がる" : "下がる"}見込みです。` : "";
-  const advice = Number(signal) > 0 ? "気圧が動く時間帯は、移動や用事の間に休憩を取れる予定にしておきましょう。" :
-    "気圧の変化は穏やかな見込みです。いつものペースを目安に予定を組みましょう。";
-  return <section><h2 id="daily-care-heading" className="text-lg font-bold">この日の過ごし方</h2>
-    {available && <p className="mt-2">{timing}{advice}
-      {Number(signal) > 0 && coreCode?.endsWith("_small") && "用事が続く日は、移動のあとに座れる時間を確保しておきましょう。"}</p>}{cautions[0] && <p className="mt-2">{cautions[0].detail}</p>}
-  </section>;
+function DayAdvice({ forecast, coreCode, environment }) {
+  const hasEnvironment = environment.featured.length > 0 || environment.additional.length > 0;
+  const available = forecast.vendor_meta?.pressure_available !== false;
+  const attention = available && Number(forecast.signal) > 0;
+  const advice = attention
+    ? coreCode?.endsWith("_small")
+      ? "移動や用事が続く日は、予定の間に座って休める時間を確保しておきましょう。"
+      : "気圧の変化が大きい時間に用事がある場合は、その前後の予定に休憩を入れましょう。"
+    : hasEnvironment ? null : available
+      ? "いつものペースを目安に予定を組みましょう。"
+      : "気圧の変化を確認できる予報データが届くと、この日の過ごし方を表示します。";
+  return (
+    <section className="space-y-3">
+      <h2 id="daily-care-heading" className="text-lg font-bold">この日の過ごし方</h2>
+      {advice && <p className="text-sm leading-6 text-slate-700">{advice}</p>}
+      <ForecastEnvironment presentation={environment} />
+    </section>
+  );
 }
 
 function normalizeRadarTargetDate(date) {
@@ -1012,30 +1008,10 @@ export default function RadarPage() {
   const triggerKey = triggerFactors[0]?.key || getForecastTriggerKey(forecast);
   const currentForecastScore =
     forecast?.score_display_0_10 ?? forecast?.score_precise_0_10 ?? forecast?.score_0_10 ?? null;
-  const currentWeatherLoadGroups = useMemo(
-    () => getForecastWeatherLoadGroups(forecast),
-    [forecast]
-  );
-  const forecastModeLabel = useMemo(
-    () => getForecastModeLabel(forecast?.signal ?? 0),
-    [forecast?.signal]
-  );
-  const weatherLoadGroups = useMemo(
-    () =>
-      currentWeatherLoadGroups
-        .map((factor, index) => ({ ...factor, fixedOrder: index }))
-        .sort((a, b) => {
-          const aLoad = a?.load != null && Number.isFinite(Number(a.load)) ? Number(a.load) : -1;
-          const bLoad = b?.load != null && Number.isFinite(Number(b.load)) ? Number(b.load) : -1;
-          if (Math.abs(bLoad - aLoad) > 0.000001) return bLoad - aLoad;
-          if (Boolean(a?.isPrimary) !== Boolean(b?.isPrimary)) return a?.isPrimary ? -1 : 1;
-          return Number(a?.fixedOrder || 0) - Number(b?.fixedOrder || 0);
-        }),
-    [currentWeatherLoadGroups]
-  );
-  const environmentalCautions = useMemo(
-    () => getForecastEnvironmentalCautions(forecast),
-    [forecast]
+  const forecastModeLabel = getForecastModeLabel(forecast?.signal ?? 0);
+  const environmentPresentation = useMemo(
+    () => buildEnvironmentPresentation(getForecastEnvironmentalCautions(forecast), riskContext?.constitution_context),
+    [forecast, riskContext]
   );
   const careTriggerFactors = useMemo(() => getForecastTriggerFactors(activeCareForecast), [activeCareForecast]);
   const careTriggerKey = careTriggerFactors[0]?.careKey || careTriggerFactors[0]?.key || getForecastTriggerKey(activeCareForecast);
@@ -1613,6 +1589,7 @@ export default function RadarPage() {
                       <div className="text-[15px] font-black tracking-tight text-slate-900">
                         {scoreCardTitle}
                       </div>
+                      <p className="mt-0.5 text-xs leading-4 text-slate-600">体質と気圧の変化から予報</p>
                     </div>
                   </div>
 
@@ -1632,76 +1609,25 @@ export default function RadarPage() {
                   </span>
                 </div>
 
-                <div className="relative mt-4">
-                  <div className="relative mx-auto max-w-[420px] px-1">
-                    {selectedIsToday && currentCareActionKeys.size > 0 && <span className="block text-center text-xs font-bold text-[#24564C]">✓ 今日のケアを実施</span>}
-                    {forecast.vendor_meta?.pressure_available === false ? <p className="p-4 text-center">気圧の変化を計算できる予報データがまだありません。</p> : <ForecastGauge
-                      score={forecast.score_display_0_10 ?? forecast.score_precise_0_10 ?? forecast.score_0_10}
-                      signal={forecast.signal}
-                      animationKey={`${bundle?.target_date || ""}-${forecast.score_display_0_10 ?? forecast.score_precise_0_10 ?? forecast.score_0_10}-${forecast.signal}-${triggerKey}-${coreCode || "guide"}`}
-                      coreCode={coreCode}
-                      coreLabel={coreLabel?.title || ""}
-                    />}
-                    <p className="text-center text-xs text-slate-600">体調安定度レーダーは、気圧の変化と体質から見た一日の予報です。</p>
-                    <PressureWindows windows={forecast.vendor_meta?.pressure_windows} coarse={displayDateMode === "future"} />
-
-
-                    <WeatherInfluences groups={weatherLoadGroups} coarse={displayDateMode === "future"} dayLabel={selectedIsToday ? "今日" : displayDateMode === "future" ? "この日" : "明日"} signal={forecast.signal} />
-
-                    {environmentalCautions.length > 0 ? (
-                      <div className="mt-3 grid gap-2">
-                        {environmentalCautions.map((caution) => (
-                          <details
-                            key={caution.key}
-                            className={[
-                              "group overflow-hidden rounded-[18px] ring-1 shadow-sm",
-                              caution.level === "critical"
-                                ? "bg-[#FFF0EC] text-[#9D3F2B] ring-[#F1B9A8]"
-                                : "bg-[#FFF7E8] text-[#8A5B16] ring-[#EBCF91]",
-                            ].join(" ")}
-                          >
-                            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 [&::-webkit-details-marker]:hidden">
-                              <span className="flex min-w-0 items-center gap-2 text-[12px] font-black">
-                                <IconAttention className="h-4 w-4 shrink-0" />
-                                <span className="truncate">{caution.label}</span>
-                              </span>
-                              <svg
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180"
-                                stroke="currentColor"
-                                strokeWidth="2.5"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                aria-hidden="true"
-                              >
-                                <path d="m6 9 6 6 6-6" />
-                              </svg>
-                            </summary>
-                            <div className="border-t border-current/10 px-4 pb-3 pt-2.5">
-                              <div className="text-[12px] font-black tracking-[0.08em] opacity-70">
-                                この日の環境と過ごし方
-                              </div>
-                              <div className="mt-1 text-[12px] font-bold leading-5 opacity-85">
-                                {caution.detail}
-                              </div>
-                              {!caution.officialAlert ? (
-                                <div className="mt-1.5 text-[12px] font-bold opacity-65">
-                                  気象予報をもとにした目安です。
-                                </div>
-                              ) : null}
-                            </div>
-                          </details>
-                        ))}
-                      </div>
-                    ) : null}
-                  </div>
-
-
+                <div className="relative mx-auto mt-3 max-w-[420px] px-1">
+                  {forecast.vendor_meta?.pressure_available === false
+                    ? <p className="p-4 text-center text-sm">気圧の変化を計算できる予報データがまだありません。</p>
+                    : <ForecastGauge
+                        score={currentForecastScore}
+                        signal={forecast.signal}
+                        animationKey={`${bundle?.target_date || ""}-${currentForecastScore}-${forecast.signal}-${triggerKey}-${coreCode || "guide"}`}
+                        coreCode={coreCode}
+                      />}
+                  <ForecastPressureDetails forecast={forecast} coarse={displayDateMode === "future"} />
                 </div>
               </div>
             </div>
           </Module>
+          {selectedIsToday && (environmentPresentation.featured.length > 0 || environmentPresentation.additional.length > 0) && (
+            <Module className="bg-white p-5 ring-1 ring-[#DEEAE2]">
+              <ForecastEnvironment presentation={environmentPresentation} />
+            </Module>
+          )}
           <Module
             id="daily-care-section"
             tabIndex={-1}
@@ -1712,11 +1638,10 @@ export default function RadarPage() {
             ].join(" ")}
           >
             {selectedIsToday ? <DailyCareIntro
-              groups={weatherLoadGroups} signal={forecast.signal}
-              tomorrow={!selectedIsToday} trial={isTrialForecast}
-              yesterdayCheckIn={selectedIsToday ? readyCheckIn?.yesterdayCheckIn : null}
+              signal={forecast.signal}
+              yesterdayCheckIn={readyCheckIn?.yesterdayCheckIn}
               careReady={careReady}
-            /> : <DayAdvice coreCode={coreCode} windows={forecast.vendor_meta?.pressure_windows} signal={forecast.signal} cautions={environmentalCautions} available={forecast.vendor_meta?.pressure_available !== false} />}
+            /> : <DayAdvice forecast={forecast} coreCode={coreCode} environment={environmentPresentation} />}
             {selectedIsToday && currentCareActionKeys.size > 0 && <p role="status" className="my-3 rounded-2xl bg-[#EAF7F1] p-3 text-sm font-bold text-[#24564C]">ミモル「今日のケアを記録したよ」</p>}
 
             {selectedIsToday ? <DailyCheckInCard key={checkInKey} checkIn={checkIn}

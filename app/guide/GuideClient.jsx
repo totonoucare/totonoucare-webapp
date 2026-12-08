@@ -281,7 +281,7 @@ export default function GuidePage() {
 
             <div className="pt-1 text-[12px] font-black tracking-[0.12em] text-slate-400">毎日の基本</div>
             <FlowItem num="1" title="今日・明日の体調予報を見る">
-              体調安定度と、安定・やや不安定・不安定のモードから、その日にどのくらい備えるかを確認します。
+              からだの崩れやすさと、安定・やや不安定・不安定のモードから、その日にどのくらい備えるかを確認します。
             </FlowItem>
             <FlowItem num="2" title="対策ケアで先回りする" tone="amber">
               食べる・ほぐすから、その日に取り入れたいケアを選びます。試した項目は、カードのボタンから記録できます。
@@ -314,12 +314,12 @@ export default function GuidePage() {
         <Module className="bg-white p-5 ring-1 ring-[#DCE8DD] shadow-[0_18px_42px_-34px_rgba(15,23,42,0.34)] sm:p-6">
           <div className="mb-2 text-[19px] font-black tracking-tight text-slate-900">体調予報と対策ケア</div>
           <div className="mb-5 text-[14px] font-bold leading-6 text-slate-600">
-            体調安定度で細かな変化を見て、3つのモードで今日の行動を決めます。そのままケア記録までつなげられます。
+            からだの崩れやすさで細かな変化を見て、3つのモードで今日の行動を決めます。そのままケア記録までつなげられます。
           </div>
 
           <div className="space-y-4">
-            <GuideCard tone="amber" title="体調安定度と3つのモード" icon={<IconRadar />}>
-              体調安定度は、気圧の変化と体質から見た0〜100点の予報です。高いほど安定する見込みです。寒さ・暑さ・湿気・乾燥は環境欄で確認できます。
+            <GuideCard tone="amber" title="からだの崩れやすさと3つのモード" icon={<IconRadar />}>
+              からだの崩れやすさは、気圧の変化と体質から見た0〜100点の予報です。高いほど崩れやすい見込みです。寒さ・暑さ・湿気・乾燥は環境欄で確認できます。
               <ModeGuide />
             </GuideCard>
 
@@ -391,7 +391,7 @@ export default function GuidePage() {
             </GuideCard>
 
             <GuideCard tone="indigo" title="グラフは3段で見る" icon={<IconAnalysis />}>
-              上段に体調安定度、中段に実感○・△・×、下段にケアとタイミングを表示します。体調安定度と実感は別の尺度なので、同じ縦軸には重ねません。
+              上段にからだの崩れやすさ、中段に実感○・△・×、下段にケアとタイミングを表示します。からだの崩れやすさと実感は別の尺度なので、同じ縦軸には重ねません。
               <CheckList
                 items={[
                   "日をタップすると、天気ストレス・ケア・メモなどを確認できます。",
@@ -410,7 +410,7 @@ export default function GuidePage() {
                 ]}
               />
               <div className="mt-3 rounded-[16px] bg-white/75 px-3 py-2.5 text-[12px] font-bold leading-5 text-slate-500 ring-1 ring-white">
-                条件の違いによる勘違いを減らすため、同じ天気ストレスや近い体調安定度の日を中心に見比べます。記録が少ない時は、効果を断定せず小さな手がかりとして扱います。
+                条件の違いによる勘違いを減らすため、同じ天気ストレスや近いからだの崩れやすさの日を中心に見比べます。記録が少ない時は、効果を断定せず小さな手がかりとして扱います。
               </div>
             </GuideCard>
 

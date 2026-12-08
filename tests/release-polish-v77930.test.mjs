@@ -117,18 +117,18 @@ test("予報カードは警戒度、影響要素、気をつけたい時間帯�
   const guide = await source("app/guide/GuideClient.jsx");
 
   assert.match(radarPage, /<ForecastGauge/);
-  assert.match(radarPage, /<ForecastGauge[\s\S]*?<WeatherInfluences/);
+  assert.match(radarPage, /<ForecastGauge[\s\S]*?<ForecastPressureDetails/);
   assert.doesNotMatch(radarPage, /今日の見立て|明日の見立て|体感と整え方|getForecastModeLead/);
   assert.doesNotMatch(radarPage, /showBodySignNumbers|bodySigns\.map|出やすいサイン/);
 
-  assert.match(gauge, /体調安定度/);
+  assert.match(gauge, /崩れやすさ/);
   assert.match(gauge, /<tspan fontSize="34">\{animatedIndex\}<\/tspan>/);
   assert.match(gauge, /fontSize="18" fontWeight="900">\/ 100<\/tspan>/);
-  assert.match(gauge, /caption: "気象負担は小さめ"/);
-  assert.match(gauge, /caption: "いたわりたい日"/);
-  assert.match(gauge, /caption: "無理せず守りたい日"/);
+  assert.match(gauge, /label: "安定"/);
+  assert.match(gauge, /label: "やや不安定"/);
+  assert.match(gauge, /label: "不安定"/);
   assert.doesNotMatch(gauge, /体調ゆらぎ度|早めに整える日|無理を重ねない日/);
 
-  assert.match(await source("components/forecast/HomeForecastStrip.jsx"), /体調安定度 \{indexLabel\}/);
-  assert.match(guide, /体調安定度は、気圧の変化と体質/);
+  assert.match(await source("components/forecast/HomeForecastStrip.jsx"), /からだの崩れやすさ \{indexLabel\}/);
+  assert.match(guide, /からだの崩れやすさは、気圧の変化と体質/);
 });

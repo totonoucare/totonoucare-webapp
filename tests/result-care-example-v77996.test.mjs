@@ -4,7 +4,9 @@ import fs from "node:fs/promises";
 import { createScenarioRunner } from "./helpers/forecast-scenarios.mjs";
 
 const { load, profiles } = await createScenarioRunner();
-const { buildResultCareExample, resultCareExampleDate } = await load("lib/diagnosis/v2/resultCareExample.js");
+const { buildResultCareExample, buildResultGoalFood, resultCareExampleDate } = await load("lib/diagnosis/v2/resultCareExample.js");
+const { goalProjection } = await load("lib/diagnosis/v2/goals.js");
+const { scoreDiagnosis } = await load("lib/diagnosis/v2/scoring.js");
 const care = await load("lib/diagnosis/v2/carePreferences.js");
 const daily = await load("lib/radar_v1/careRules/dailyCareV2.js");
 const images = await load("lib/radar_v1/careMovementImages.js");
@@ -170,4 +172,22 @@ test("all seven policy cards retain the full explanation in a closed detail and 
     assert.ok(textContent(paragraph).length < item.body.length);
     assert.ok(nodes(tree).some((node) => node.props.className?.includes("h-12 w-12")));
   }
+});
+
+test("選択した目標によって、体質全体のケアから目標に対応するケアへ切り替わる", () => {
+  const base = options(profiles[1], "neck_shoulder");
+  const answers = { ...base.answers, stress_variability: "often" };
+  const computed = scoreDiagnosis(answers);
+  const input = { ...base, answers, computed };
+  const general = buildResultCareExample(input);
+  const goal = goalProjection(answers, "stress_variability");
+  const focused = buildResultCareExample({ ...input, goal });
+  assert.notEqual(focused.id, general.id);
+  assert.equal(focused.goal.material, "qi_stagnation");
+  assert.equal(focused.selection_basis.goal.key, "stress_variability");
+  assert.deepEqual(focused.selection_basis.supporting_patterns, ["qi_stagnation"]);
+  assert.equal(buildResultCareExample(input).id, general.id);
+  const food = buildResultGoalFood({ ...input, goal });
+  assert.ok(food.selection_basis.evidence.some(item => item.source === "constitution" && item.key === goal.material));
+  assert.match(food.public_reason, /張りつめやすい傾向/);
 });

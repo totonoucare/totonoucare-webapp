@@ -53,7 +53,7 @@ export default function HeroMiniCards({ compact = false }) {
               <span className="text-[12px] font-black uppercase tracking-widest text-[#9ea6b0]">あなたの体質</span>
               <StatusChip label="チーター型" tone="warn" />
             </div>
-            <div className="mt-2 text-sm font-black leading-tight text-slate-900">アクセル優位 × ふだんの体力 少なめ</div>
+            <div className="mt-2 text-sm font-black leading-tight text-slate-900">アクセル優位 × 体力 少なめ</div>
             <div className="mt-3 flex gap-1.5">
               <span className="rounded-md bg-[#f8f8f5] px-2 py-1 text-[12px] font-bold text-[#76808d] ring-1 ring-inset ring-[color:var(--ring)]">血虚</span>
               <span className="rounded-md bg-[#f8f8f5] px-2 py-1 text-[12px] font-bold text-[#76808d] ring-1 ring-inset ring-[color:var(--ring)]">気滞</span>

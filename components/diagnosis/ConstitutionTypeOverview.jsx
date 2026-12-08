@@ -31,7 +31,7 @@ export default function ConstitutionTypeOverview({ coreCode }) {
           <dd className="mt-1 text-[12px] leading-[1.75] text-slate-600">{reactions[reaction]}</dd>
         </div>
         <div className="border-l-2 border-[#D5B66F] pl-3">
-          <dt className="text-[12px] font-black text-[#24564C]">ふだんの体力</dt>
+          <dt className="text-[12px] font-black text-[#24564C]">体力</dt>
           <dd className="mt-1 text-[12px] leading-[1.75] text-slate-600">{reserves[reserve]}</dd>
         </div>
       </dl>

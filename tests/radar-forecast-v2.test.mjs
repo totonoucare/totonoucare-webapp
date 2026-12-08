@@ -17,6 +17,8 @@ const workflowSource = await readFile(new URL("../.github/workflows/radar-foreca
 const notificationSource = await readFile(new URL("../lib/push/runRadarNotificationCron.js", import.meta.url), "utf8");
 const weatherInfluencesSource = await readFile(new URL("../components/forecast/WeatherInfluences.jsx", import.meta.url), "utf8");
 const radarPageSource = await readFile(new URL("../app/radar/page.js", import.meta.url), "utf8");
+const forecastEnvironmentSource = await readFile(new URL("../components/forecast/ForecastEnvironment.jsx", import.meta.url), "utf8");
+const weatherGuideSource = await readFile(new URL("../lib/diagnosis/v2/weatherGuide.js", import.meta.url), "utf8");
 const dailyCareIntroSource = await readFile(new URL("../components/condition/DailyCareIntro.jsx", import.meta.url), "utf8");
 const radarUtilsSource = await readFile(new URL("../app/radar/utils.js", import.meta.url), "utf8") + await readFile(new URL("../lib/radar_v1/forecastPresentation.js", import.meta.url), "utf8");
 const homeClientSource = await readFile(new URL("../app/HomeClient.jsx", import.meta.url), "utf8") + await readFile(new URL("../components/forecast/HomeForecastStrip.jsx", import.meta.url), "utf8");
@@ -747,18 +749,10 @@ test("today remains morning-fixed and only tomorrow refreshes in the evening", (
   assert.match(notificationSource, /generationSlot: "notification_fallback"/);
 });
 
-test("forecast UI sorts personal loads and uses the shared primary/other presentation", () => {
-  assert.match(radarPageSource, /<WeatherInfluences groups=\{weatherLoadGroups\}/);
-  assert.match(radarPageSource, /Math\.abs\(bLoad - aLoad\)/);
-  assert.match(radarPageSource, /a\?\.isPrimary/);
-  assert.match(weatherInfluencesSource, /data-weather-primary/);
-  assert.match(weatherInfluencesSource, /data-weather-others/);
-  assert.match(weatherInfluencesSource, /気になる影響/);
-  assert.match(weatherInfluencesSource, /primary\.detailLabel/);
-  assert.match(weatherInfluencesSource, /formatWeatherInfluenceTime\(primary\.peakStart, primary\.peakEnd\)/);
-  assert.doesNotMatch(weatherInfluencesSource, /loadLevelLabel|高・中・低/);
-  assert.match(radarUtilsSource, /isPrimary: item\?\.role === "primary" \|\| group === primaryGroup/);
-  assert.match(radarUtilsSource, /Number\(signal\) >= 1 \? 0\.05 : 0\.34/);
+test("forecast UI uses the shared pressure windows and a separate environment section", () => {
+  assert.match(radarPageSource, /<ForecastPressureDetails forecast=\{forecast\}/);
+  assert.match(radarPageSource, /<ForecastEnvironment presentation=\{environmentPresentation\}/);
+  assert.doesNotMatch(radarPageSource, /<WeatherInfluences|<PressureWindows/);
 });
 
 test("weather presentation retains phenomena internally and distinguishes calm from unknown data", () => {
@@ -770,14 +764,12 @@ test("weather presentation retains phenomena internally and distinguishes calm f
   assert.match(weatherInfluencesSource, /flex-wrap/);
 });
 
-test("absolute temperature cautions sit below weather stresses and stay collapsed by default", () => {
-  const weatherLoadPosition = radarPageSource.indexOf("<WeatherInfluences groups=");
-  const cautionPosition = radarPageSource.indexOf("environmentalCautions.map");
-  assert.ok(weatherLoadPosition >= 0);
-  assert.ok(cautionPosition > weatherLoadPosition);
-  assert.match(radarPageSource, /<details[\s\S]*?caution\.key/);
-  assert.match(radarPageSource, /<summary[\s\S]*?\{caution\.label\}/);
-  assert.doesNotMatch(radarPageSource, /<details[^>]*\sopen(?:=|>)/);
+test("the forecast displays key environment advice and keeps less urgent details expandable", () => {
+  const pressurePosition = radarPageSource.indexOf("<ForecastPressureDetails forecast=");
+  const cautionPosition = radarPageSource.indexOf("<ForecastEnvironment presentation={environmentPresentation}");
+  assert.ok(pressurePosition >= 0 && cautionPosition > pressurePosition);
+  assert.match(forecastEnvironmentSource, /featured\.map/);
+  assert.match(forecastEnvironmentSource, /<details[\s\S]*?additional\.map/);
 });
 
 test("weather peak language never treats the peak as symptom onset", () => {
@@ -828,14 +820,15 @@ test("constitution guide shares V2 affinities and treats pressure as one slot", 
   assert.equal(ranked.filter((item) => item.key.startsWith("pressure_")).length, 1);
   assert.ok(ranked.some((item) => item.key === "temp_shift"));
   assert.ok(profile.trace.dry.material_fluid_deficiency > 0);
-  assert.match(resultPageSource, /buildConstitutionWeatherAffinityV2/);
+  assert.match(resultPageSource, /buildWeatherGuide/);
+  assert.match(weatherGuideSource, /buildConstitutionWeatherAffinityV2/);
   assert.doesNotMatch(resultPageSource, /buildPersonalWeatherAffinityProfile/);
 });
 
 test("forecast and constitution copy reflect the V2 hierarchy while keeping metaphors concrete", () => {
-  assert.match(radarPageSource, /<DailyCareIntro[^>]*tomorrow=\{!selectedIsToday\}/);
-  assert.match(dailyCareIntroSource, /tomorrow \? "今夜の先回りケア" : "今日のケア"/);
-  assert.match(resultPageSource, /寒さ・暑さへの感じ方、天気への感じやすさ、気・血・水の6つの傾向/);
+  assert.match(radarPageSource, /selectedIsToday \? <DailyCareIntro[\s\S]*? : <DayAdvice/);
+  assert.match(dailyCareIntroSource, /今日のケア/);
+  assert.match(resultPageSource, /気圧変動との相性/);
   assert.doesNotMatch(resultPageSource, /天候の影響がストレートに現れやすくなります/);
   assert.match(radarUtilsSource, /食後の重さが残りやすい日/);
   assert.match(radarUtilsSource, /冷たいものや甘いものが続くとお腹まわりがもたつきやすくなります/);
@@ -901,6 +894,6 @@ test("temperature wording separates change absolute load and safety caution", ()
   assert.match(radarUtilsSource, /if \(direction === "down"\) return "気温低下"/);
   assert.match(radarUtilsSource, /return "寒暖差"/);
   assert.doesNotMatch(radarUtilsSource, /気温差/);
-  assert.match(radarPageSource, /この日の環境と過ごし方/);
-  assert.match(radarPageSource, /気象予報をもとにした目安/);
+  assert.match(forecastEnvironmentSource, /その日の気象環境/);
+  assert.match(forecastEnvironmentSource, /屋外の気温と露点/);
 });
