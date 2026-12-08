@@ -11,10 +11,12 @@ export default function ResultCareExample({ example, explanation = null }) {
         h(IconBody, { className: "h-6 w-6" }),
       ),
       h("div", { className: "min-w-0 flex-1" },
-        h("div", { className: "text-[11px] font-bold text-[#7B6588]" }, "この体質に合うケアの一例"),
+        h("div", { className: "text-[11px] font-bold text-[#7B6588]" }, example.goal ? "目標に合わせたほぐすケア" : "体質全体に合うほぐすケア"),
         h("h3", { className: "mt-0.5 text-[16px] font-black leading-6 text-slate-900" }, example.title),
       ),
     ),
+    example.goal ? h("p", { className: "mt-2 text-xs leading-5 text-[#624F70]" },
+      `「${example.goal.label}」に向けて、${example.goal.material_label}の傾向に合わせた動作です。`) : null,
     h("p", { className: "mt-3 text-[14px] font-bold leading-6 text-slate-700" }, example.action),
     h("img", {
       ...example.image,

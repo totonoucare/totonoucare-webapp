@@ -1,6 +1,6 @@
 // app/radar/ForecastGauge.jsx
 "use client";
-import { stabilityPoints } from "@/lib/radar_v1/stability";
+import { forecastDisplayPoints } from "@/lib/radar_v1/forecastPresentation";
 
 import { useEffect, useRef, useState } from "react";
 import { GuideBotAvatar } from "@/components/illust/home/HeroGuideBot";
@@ -39,10 +39,7 @@ function getGaugeTone(signal) {
       fillEnd: "rgba(227,137,73,0.90)",
       shadow: "rgba(227,137,73,0.13)",
       main: "#B86430",
-      labelText: "#955128",
-      labelBg: "rgba(255,255,255,0.96)",
       labelBorder: "rgba(227,137,73,0.24)",
-      labelShadow: "rgba(227,137,73,0.10)",
     };
   }
 
@@ -56,10 +53,7 @@ function getGaugeTone(signal) {
       fillEnd: "rgba(226,174,69,0.90)",
       shadow: "rgba(226,174,69,0.13)",
       main: "#AD7A18",
-      labelText: "#8A6114",
-      labelBg: "rgba(255,255,255,0.96)",
       labelBorder: "rgba(226,174,69,0.24)",
-      labelShadow: "rgba(226,174,69,0.10)",
     };
   }
 
@@ -72,10 +66,7 @@ function getGaugeTone(signal) {
     fillEnd: "rgba(102,185,163,0.90)",
     shadow: "rgba(102,185,163,0.12)",
     main: "#2F816E",
-    labelText: "#296C5D",
-    labelBg: "rgba(255,255,255,0.96)",
     labelBorder: "rgba(102,185,163,0.22)",
-    labelShadow: "rgba(102,185,163,0.10)",
   };
 }
 
@@ -84,21 +75,15 @@ function getModeMeta(signal) {
   if (level === 2) {
     return {
       label: "不安定",
-      shortLabel: "守り",
-      caption: "無理せず守りたい日",
     };
   }
   if (level === 1) {
     return {
       label: "やや不安定",
-      shortLabel: "いたわり",
-      caption: "いたわりたい日",
     };
   }
   return {
     label: "安定",
-    shortLabel: "安定",
-    caption: "気象負担は小さめ",
   };
 }
 
@@ -159,9 +144,9 @@ export function ForecastGauge({
   signal = 0,
   animationKey = "",
   coreCode = null,
-  coreLabel = "",
 }) {
-  const safeScore = (stabilityPoints(score) ?? 0) / 10;
+  const points = forecastDisplayPoints(score);
+  const safeScore = (points ?? 0) / 10;
   const animatedScore = useResetAnimatedNumber(safeScore, 1150, animationKey);
   const [settled, setSettled] = useState(false);
   const level = Number(signal);
@@ -195,7 +180,7 @@ export function ForecastGauge({
 
   const valueAngle = scoreToAngle(animatedScore);
   const animatedIndexValue = Math.max(0, Math.min(100, animatedScore * 10));
-  const animatedIndex = String(Math.round(animatedIndexValue));
+  const animatedIndex = points == null ? "—" : String(Math.round(animatedIndexValue));
 
   const outerRadius = 112;
   const innerRadius = 80;
@@ -211,17 +196,17 @@ export function ForecastGauge({
       ? "rgba(226,174,69,0.14)"
       : "rgba(102,185,163,0.13)";
 
-  const stableEnd = scoreToAngle(3);
-  const cautionEnd = scoreToAngle(6);
+  const stableEnd = scoreToAngle(4);
+  const cautionEnd = scoreToAngle(7);
 
   const bubblePos = polarToCartesian(cx, cy, bubbleRadius, valueAngle);
   const startLabelPos = polarToCartesian(cx, cy, rangeRadius + 10, gaugeStart);
-  const midLabelPos = polarToCartesian(cx, cy, rangeRadius + 12, scoreToAngle(5));
+  const midLabelPos = polarToCartesian(cx, cy, rangeRadius + 12, scoreToAngle(5.5));
   const endLabelPos = polarToCartesian(cx, cy, rangeRadius + 10, gaugeEnd);
-  const modePillLabel = settled ? mode.caption : "安定度を確認中";
 
   return (
-    <div className="relative mx-auto w-full max-w-[312px] sm:max-w-[326px]">
+    <div role="img" aria-label={points == null ? "崩れやすさ データ不足" : `崩れやすさ ${points}点、${mode.label}`}
+      className="relative mx-auto w-full max-w-[312px] sm:max-w-[326px]">
       <style>{`
         @keyframes radarCoreBubbleFloat {
           0%, 100% { transform: translateY(0); }
@@ -295,7 +280,7 @@ export function ForecastGauge({
           <path
             d={describeArc(cx, cy, rangeRadius, gaugeStart, stableEnd)}
             fill="none"
-            stroke="rgba(227,137,73,0.72)"
+            stroke="rgba(102,185,163,0.72)"
             strokeWidth="7"
             strokeLinecap="round"
           />
@@ -309,7 +294,7 @@ export function ForecastGauge({
           <path
             d={describeArc(cx, cy, rangeRadius, cautionEnd, gaugeEnd)}
             fill="none"
-            stroke="rgba(102,185,163,0.72)"
+            stroke="rgba(227,137,73,0.72)"
             strokeWidth="7"
             strokeLinecap="round"
           />
@@ -331,7 +316,7 @@ export function ForecastGauge({
             filter={`url(#gauge-shadow-${signal})`}
           />
 
-          {[0, 3, 6, 10].map((value) => {
+          {[0, 4, 7, 10].map((value) => {
             const angle = scoreToAngle(value);
             const inner = polarToCartesian(cx, cy, innerRadius + 4, angle);
             const outer = polarToCartesian(cx, cy, guideRadius - 4, angle);
@@ -371,7 +356,7 @@ export function ForecastGauge({
             letterSpacing="0.08em"
             fill="rgba(100,116,139,0.72)"
           >
-            体調安定度
+            崩れやすさ
           </text>
           <text
             x={170}
@@ -396,7 +381,7 @@ export function ForecastGauge({
             fontWeight="900"
             fill="rgba(148,163,184,0.88)"
           >
-            不安定
+            安定
           </text>
           <text
             x={midLabelPos.x}
@@ -416,7 +401,7 @@ export function ForecastGauge({
             fontWeight="900"
             fill="rgba(100,116,139,0.82)"
           >
-            安定
+            不安定
           </text>
         </svg>
 
@@ -454,17 +439,6 @@ export function ForecastGauge({
           </div>
         </div>
 
-        <div
-          className="pointer-events-none absolute left-1/2 top-[78%] -translate-x-1/2 -translate-y-1/2 rounded-full border px-4 py-1.5 text-[12px] font-black shadow-sm backdrop-blur-sm transition-all duration-300"
-          style={{
-            color: tone.labelText,
-            background: tone.labelBg,
-            borderColor: tone.labelBorder,
-            boxShadow: `0 12px 24px ${tone.labelShadow}`,
-          }}
-        >
-          {modePillLabel}
-        </div>
       </div>
     </div>
   );

@@ -209,7 +209,7 @@ test("mood and neck/shoulder signs do not invent the rejected conditions", () =>
 test("grounded sign generator keeps constitution context while the forecast card shows weather", () => {
   assert.match(radarUtilsSource, /getNarrativeBodySigns\([\s\S]*?targetDate,\s*constitutionContext\s*\)/);
   assert.match(radarUtilsSource, /buildGroundedBodySignDetails/);
-  assert.match(radarPageSource, /<WeatherInfluences/);
+  assert.match(radarPageSource, /<ForecastPressureDetails/);
   assert.doesNotMatch(radarPageSource, /今日の見立て|明日の見立て/);
   assert.doesNotMatch(radarPageSource, /getForecastBodySigns|bodySigns\.map/);
   assert.doesNotMatch(

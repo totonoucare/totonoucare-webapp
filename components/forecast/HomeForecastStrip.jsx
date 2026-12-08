@@ -1,5 +1,5 @@
 "use client";
-import { stabilityPoints } from "@/lib/radar_v1/stability";
+import { forecastDisplayPoints } from "@/lib/radar_v1/forecastPresentation";
 import { useEffect, useState } from "react";
 import { CoreIllust } from "@/components/illust/core";
 import { WeatherIcon } from "@/components/illust/icons/weather";
@@ -169,7 +169,7 @@ function modeStyle(signal) {
 }
 
 function scoreToPercent(score) {
-  return stabilityPoints(score) ?? 0;
+  return forecastDisplayPoints(score) ?? 0;
 }
 
 function useResetAnimatedPercent(target, duration = 900, animationKey = "") {
@@ -328,9 +328,9 @@ function ForecastBar({ forecast, coreCode = null, coreTitle = "", animationKey =
         </div>
       </div>
       <div className="mt-2 flex justify-between text-[12px] font-black tracking-widest text-slate-400">
-        <span>不安定</span>
-        <span>やや不安定</span>
         <span>安定</span>
+        <span>やや不安定</span>
+        <span>不安定</span>
       </div>
     </div>
   );
@@ -391,7 +391,7 @@ function ForecastDayStrip({ label, dateLabel, bundle, loading, onClick, coreCode
         <div className="flex shrink-0 flex-col items-end gap-1">
           <span className={["rounded-full px-2.5 py-1 text-[12px] font-black shadow-sm ring-1", style.chip].join(" ")}>{available ? signalText(signal) : "予報待ち"}</span>
           <span className="rounded-full bg-white/68 px-2 py-0.5 text-[12px] font-black text-slate-500 ring-1 ring-white/70">
-            体調安定度 {indexLabel}
+            からだの崩れやすさ {indexLabel}
           </span>
         </div>
       </div>

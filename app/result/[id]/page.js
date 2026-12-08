@@ -21,10 +21,7 @@ import {
   getSubLabels,
   getMeridianLine,
 } from "@/lib/diagnosis/v2/labels";
-import {
-  buildConstitutionWeatherAffinityV2,
-  rankConstitutionWeatherAffinityV2,
-} from "@/lib/radar_v1/personalizeForecastV2";
+import { buildWeatherGuide } from "@/lib/diagnosis/v2/weatherGuide";
 import { SubIllust } from "@/components/illust/sub";
 import { MeridianIllust } from "@/components/illust/meridian";
 import {
@@ -39,10 +36,12 @@ import {
 } from "@/components/illust/icons/app";
 import { WeatherIcon } from "@/components/illust/icons/weather";
 import { buildBaseCarePreferences } from "@/lib/diagnosis/v2/carePreferences";
-import { buildResultCareExample } from "@/lib/diagnosis/v2/resultCareExample";
+import { buildResultCareExample, buildResultGoalFood } from "@/lib/diagnosis/v2/resultCareExample";
+import { goalProjection } from "@/lib/diagnosis/v2/goals";
 import ConstitutionGoals from "@/components/diagnosis/ConstitutionGoals";
 import ResultCareExample from "@/components/diagnosis/ResultCareExample";
-import CarePolicyCard from "@/components/diagnosis/ResultCarePolicyCard";
+import ResultCarePolicyCard from "@/components/diagnosis/ResultCarePolicyCard";
+import ConstitutionMaterialChart from "@/components/diagnosis/ConstitutionMaterialChart";
 import ConstitutionTypeOverview from "@/components/diagnosis/ConstitutionTypeOverview";
 import { observeResultSaveCtaScroll, resultCtaDismissed, dismissResultCta, shouldShowResultIntroCta } from "@/lib/resultSaveCta";
 import ConstitutionUpdateDialog from "@/components/diagnosis/ConstitutionUpdateDialog";
@@ -253,134 +252,6 @@ function SaveStickyBar({ id, isLoggedIn, isAttached, attaching, onSave, onSignup
 /* -----------------------------
  * Weather compatibility Logic
  * ---------------------------- */
-function buildForecastConstitution({ answers, computed }) {
-  const answerVectors = Array.isArray(answers?.env_vectors)
-    ? answers.env_vectors.filter((value) => value && value !== "none")
-    : [];
-  return {
-    core_code: computed?.core_code || "",
-    axes: {
-      ...(computed?.axes || {}),
-      thermo_answer: computed?.axes?.thermo_answer || "neutral",
-    },
-    split_scores: computed?.split_scores || {},
-    material_scores: computed?.material_scores || {},
-    score_scale: computed?.score_scale || computed?.split_scores?.scale || null,
-    env: {
-      sensitivity: Number(computed?.env?.sensitivity ?? 0),
-      vectors: answerVectors.length ? answerVectors : (computed?.env?.vectors || []),
-    },
-  };
-}
-
-function getImpactRankLabel(index) {
-  if (index === 0) return "特に影響しやすい";
-  if (index === 1) return "影響しやすい";
-  return "やや影響しやすい";
-}
-
-function buildWeatherCompatibility({ answers, computed, symptomKey, core, subLabels }) {
-  const subCodes = Array.isArray(computed?.sub_labels) ? computed.sub_labels : [];
-  const coreCode = computed?.core_code || "";
-
-  const affinityProfile = buildConstitutionWeatherAffinityV2({
-    constitution: buildForecastConstitution({ answers, computed }),
-  });
-  const reactionAxis = Number(affinityProfile?.normalized_constitution?.axes?.yin_yang_score || 0);
-  const pressureResponseDirection = reactionAxis >= 0 ? "accel" : "brake";
-
-  const noReportedSymptoms = answers?.recent_symptoms?.includes("none");
-  const items = rankConstitutionWeatherAffinityV2(affinityProfile.weights)
-    .slice(0, 3)
-    .map(({ key }, index) => ({
-      key,
-      label: weatherLabel(key),
-      rankLabel: getImpactRankLabel(index),
-      body: weatherBody(key, noReportedSymptoms ? null : symptomKey, coreCode, subCodes, pressureResponseDirection),
-    }));
-
-  return {
-    intro: buildCompatIntro(),
-    items,
-    signs: noReportedSymptoms ? [] : buildLikelySigns({ symptomKey, subCodes }),
-    radarBridge: answers?.recent_symptoms ? "予報では、天気の影響が強まる時間帯を確認できます。その日の体調を記録すると、食事とほぐし方が決まります。" : buildRadarBridge({ symptomKey }),
-  };
-}
-
-function weatherLabel(key) {
-  const map = { pressure_down: "気圧が下がる日", pressure_up: "気圧が上がる日", temp_shift: "寒暖差が大きい日", cold: "気温が低い日", heat: "気温が高い日", damp: "湿っぽい日", dry: "乾燥しやすい日" };
-  return map[key] || key;
-}
-
-function weatherBody(key, symptomKey, coreCode, subCodes, pressureResponseDirection = "balanced") {
-  const hasBloodDef = subCodes.includes("blood_deficiency");
-  const hasFluidDef = subCodes.includes("fluid_deficiency");
-  const hasFluidDamp = subCodes.includes("fluid_damp");
-  const isBattSmall = coreCode.includes("batt_small");
-  const isAccel = coreCode.startsWith("accel");
-
-  if (key === "pressure_down" || key === "pressure_up") {
-    const physical = key === "pressure_up" ? "気圧が上がる変化" : "気圧が下がる変化";
-    if (pressureResponseDirection === "accel") {
-      return `${physical}に揺さぶられた時、張り・力み・切り替えにくさとして表れやすい傾向です。`;
-    }
-    if (pressureResponseDirection === "brake") {
-      return `${physical}に揺さぶられた時、重だるさ・動き出しにくさとして表れやすい傾向です。`;
-    }
-    return `${physical}に揺さぶられた時、環境変化へ適応する疲れとして表れやすい傾向です。`;
-  }
-
-  if (key === "temp_shift") {
-    if (isBattSmall || hasBloodDef) {
-      return "寒暖差が大きい日は、体温調節に余力を使いやすく、疲れやだるさが残りやすくなります。";
-    }
-    return "寒暖差が大きい日は、環境への切り替えが続き、張り・重さ・疲れとして揺れが表れやすくなります。";
-  }
-
-  if (key === "cold") {
-    if (symptomKey === "neck_shoulder" || symptomKey === "low_back_pain") {
-      return "気温が低い日は、血管や筋肉が縮こまり、首肩や腰のこわばり・痛みとして出やすくなります。";
-    }
-    if (hasBloodDef || isBattSmall || symptomKey === "fatigue") {
-      return "気温が低い日は、血管や筋肉が縮こまり、体を支える余力が削れやすく、消耗やだるさとして出やすくなります。";
-    }
-    return "気温が低い日は、体がギュッと縮こまりやすく、こわばりやだるさが残りやすくなります。";
-  }
-
-  if (key === "heat") {
-    if (symptomKey === "headache" || symptomKey === "dizziness" || symptomKey === "sleep") {
-      return "気温が高い日は、熱がこもりやすくのぼせ気味になり、上半身の張りや睡眠の質低下につながりやすくなります。";
-    }
-    if (hasFluidDef || isAccel) {
-      return "気温が高い日は、熱や刺激がこもりやすく、消耗やのぼせ感につながりやすくなります。";
-    }
-    return "暑さや熱こもりで体力が奪われ、だるさや疲れが出やすくなります。";
-  }
-
-  if (key === "damp") {
-    if (symptomKey === "swelling" || symptomKey === "fatigue" || symptomKey === "headache" || symptomKey === "dizziness") {
-      return "湿っぽい日は、体に余分な水分が溜まって重みが加わり、だるさやむくみ、頭の重さにつながりやすくなります。";
-    }
-    if (hasFluidDamp) {
-      return "湿っぽい日は、水分が停滞して重だるさやむくみ感が出やすく、体の軽さを保ちにくくなります。";
-    }
-    return "湿っぽい日は、体の重さが増して、動き出しにくくなりやすいです。";
-  }
-
-  if (key === "dry") {
-    if (hasFluidDef || hasBloodDef || symptomKey === "sleep" || symptomKey === "dizziness") {
-      return "乾燥しやすい日は、うるおい不足が強まり、目・喉・皮膚の乾きや睡眠の質低下として出やすくなります。";
-    }
-    return "乾燥しやすい日は、こわばりや疲れが残りやすくなります。";
-  }
-
-  return "この天気変化で、体調が揺れやすい傾向があります。";
-}
-
-function buildCompatIntro() {
-  return "体質タイプだけでなく、寒さ・暑さへの感じ方、天気への感じやすさ、気・血・水の6つの傾向を合わせて、影響を受けやすい順に表示しています。";
-}
-
 function buildLikelySigns({ symptomKey, subCodes }) {
   let signs = [];
 
@@ -421,11 +292,6 @@ function buildLikelySigns({ symptomKey, subCodes }) {
   if (subCodes.includes("blood_deficiency") && !signs.includes("目が疲れやすくなる")) signs.push("目が疲れやすくなる");
 
   return signs.slice(0, 4);
-}
-
-function buildRadarBridge({ symptomKey }) {
-  const symptomText = SYMPTOM_LABELS[symptomKey] || symptomKey;
-  return `未病レーダーでは、その日の天気の変化とあなたの体質を組み合わせて、「今日はどの要素が響きやすいか」「日中のどの時間帯に気をつけたいか」「${symptomText}に対してどんなツボや食養生が合いやすいか」を先回りして見られます。`;
 }
 
 function ResultPage({ params }) {
@@ -573,24 +439,29 @@ function ResultPage({ params }) {
   const needsConfirmation = isLoggedIn && !!event?.has_current_profile && !event?.is_current;
   const showIntroCta = shouldShowResultIntroCta({ isLoggedIn, event, from });
 
-  const weatherCompat = useMemo(() => {
-    return buildWeatherCompatibility({ answers, computed, symptomKey, core, subLabels });
-  }, [answers, computed, symptomKey, core, subLabels]);
+  const weatherCompat = useMemo(() => buildWeatherGuide({ answers, computed }), [answers, computed]);
+  const weatherSigns = answers?.recent_symptoms?.includes("none") ? []
+    : buildLikelySigns({ symptomKey, subCodes: computed?.sub_labels || [] });
 
   const carePreferences = useMemo(() => {
     return buildBaseCarePreferences({ answers, computed, symptomKey });
   }, [answers, computed, symptomKey]);
 
+  const goal = useMemo(() => goalProjection(answers, event?.goal), [answers, event?.goal]);
+  const goalFood = useMemo(() => tab === "care"
+    ? buildResultGoalFood({ goal, computed, symptomKey, createdAt: event?.created_at })
+    : null, [tab, goal, computed, symptomKey, event?.created_at]);
   const careExample = useMemo(() => buildResultCareExample({
     answers,
     computed,
     symptomKey,
     createdAt: event?.created_at,
     carePreferences,
-  }), [answers, computed, symptomKey, event?.created_at, carePreferences]);
+    goal,
+  }), [answers, computed, symptomKey, event?.created_at, carePreferences, goal]);
 
   const resultInsight = useMimoruInsight({ kind: "result", result_id: id, symptom_focus: symptomKey,
-    revision: JSON.stringify([computed?.core_code, computed?.axes, computed?.sub_labels]) },
+    revision: JSON.stringify([computed?.core_code, computed?.axes, computed?.sub_labels, event?.goal]) },
     Boolean(event?.id && !loadingEvent && !event?.retake_required));
   const insightQuestionContext = { label: recentSymptoms ? "回答と体質の見立て" : symptomLabel + "と体質の見立て", request: { kind: "result", result_id: id, symptom_focus: symptomKey } };
 
@@ -903,10 +774,12 @@ function ResultPage({ params }) {
                   <div>
                     <div className="flex items-center gap-2.5 mb-4">
                       <IconMemo className="h-5 w-5 text-amber-600" />
-                      <h3 className="text-[16px] font-black text-slate-900">整えたいバランス（気血水）</h3>
+                      <h3 className="text-[16px] font-black text-slate-900">気・血・水の6つの傾向</h3>
                     </div>
+                    <ConstitutionMaterialChart scores={computed.material_scores} highlighted={subLabels.map(item => item.code)} />
                     {subLabels?.length ? (
                       <div className="space-y-3">
+                        <h4 className="font-black text-slate-900">特に目立つ傾向</h4>
                         {subLabels.map((s) => (
                           <div key={s.code || s.title} className="rounded-[24px] bg-slate-50 ring-1 ring-slate-100 p-5">
                             <div className="flex gap-4 items-start">
@@ -1084,52 +957,40 @@ function ResultPage({ params }) {
               {/* ★ 相性タブ：SoftPanelの入れ子を廃止し、フラットな構成へ */}
               <div className="px-5 sm:px-6 pb-8 pt-6 space-y-8">
                 <InsightPanel insight={resultInsight} part="weather" statusOnly />
-                <div className="text-[14px] leading-relaxed font-bold text-slate-700">
-                  {weatherCompat.intro}
-                  <p className="mt-2">予報では、ふだんの体力が少なめの人は、気圧の上昇・低下の両方で負担をやや大きく見積もります。
-                    {computed?.axes?.reaction_score > 0 ? "アクセル傾向に応じて、気圧が下がる時間を少し強めに見ています。" :
-                      computed?.axes?.reaction_score < 0 ? "ブレーキ傾向に応じて、気圧が上がる時間を少し強めに見ています。" : "上昇と低下は同じ基準で見ています。"}</p>
-                </div>
+                <section className="space-y-2 rounded-[24px] bg-[#EAF5EF] p-5 text-[#24473B]" aria-labelledby="pressure-compat-title" data-mimoru-weather-connections>
+                  <h3 id="pressure-compat-title" className="flex items-center gap-2 text-base font-black">
+                    <WeatherIcon triggerKey="pressure_shift" className="h-6 w-6" />気圧変動との相性
+                  </h3>
+                  {[weatherCompat.pressure.body, weatherCompat.pressure.directionNote, weatherCompat.pressure.answerNote]
+                    .filter(Boolean).map(note => <p key={note} className="text-sm leading-7">{note}</p>)}
+                </section>
 
-                <div>
-                  <div className="flex items-center gap-2.5 mb-4">
-                    <IconRadar className="h-5 w-5 text-teal-600" />
-                    <h3 className="text-[16px] font-black text-slate-900">影響を受けやすい天気変化</h3>
-                  </div>
-                  <p className="mb-3 text-[12px] font-bold text-slate-500">影響を受けやすい順に並べています。</p>
-                  <ol className="space-y-3" data-mimoru-weather-connections>
-                    {weatherCompat.items.map((item, index) => (
-                      <li key={item.key} className="rounded-[24px] bg-slate-50 ring-1 ring-slate-100 p-5">
-                        <div className="flex items-start justify-between gap-4 mb-3">
-                          <div className="flex items-center gap-3 min-w-0">
-                            <div className="grid h-12 w-12 shrink-0 place-items-center rounded-[16px] bg-white ring-1 ring-slate-200 text-[var(--accent-ink)] shadow-sm">
-                               <WeatherIcon triggerKey={item.key} className="h-7 w-7" />
-                            </div>
-                            <div className="min-w-0">
-                              <div className="mb-1 flex flex-wrap items-center gap-2"><span className="inline-flex rounded-full bg-white px-2 py-0.5 text-[11px] font-black text-[var(--accent-ink)] ring-1 ring-slate-200">{index + 1}位</span><span className="text-[11px] font-bold text-[var(--accent-ink)]/80">{item.rankLabel}</span></div>
-                              {/* 見切れ防止のため truncate なし */}
-                              <div className="text-[16px] font-black tracking-tight text-slate-900 leading-snug">{item.label}</div>
-                            </div>
-                          </div>
-                        </div>
-                        <div className="mt-4 text-[13px] leading-relaxed font-bold text-slate-600">
-                          {resultInsight.data?.weather_connections?.find(row => row.key === item.key)?.explanation || item.body}
-                        </div>
-                      </li>
+                {weatherCompat.environment.length > 0 && (
+                  <section className="space-y-3">
+                    <h3 className="text-base font-black text-slate-900">気をつけたい気象環境</h3>
+                    {weatherCompat.environment.map(({ key, label, body }) => (
+                      <div key={key} className="rounded-[20px] bg-slate-50 p-4 ring-1 ring-slate-100">
+                        <h4 className="flex items-center gap-2 font-black text-slate-900">
+                          <WeatherIcon triggerKey={key} className="h-6 w-6" />{label}
+                        </h4>
+                        <p className="mt-2 text-sm leading-6 text-slate-700">
+                          {resultInsight.data?.weather_connections?.find(row => row.key === key)?.explanation || body}
+                        </p>
+                      </div>
                     ))}
-                  </ol>
-                </div>
+                  </section>
+                )}
 
                 <div className="h-px w-full bg-slate-100" />
 
-                {weatherCompat.signs.length > 0 && <>
+                {weatherSigns.length > 0 && <>
                 <div>
                   <div className="flex items-center gap-2.5 mb-4">
                     <IconBolt className="h-5 w-5 text-[#e2aa3b]" />
-                    <h3 className="text-[16px] font-black text-slate-900">天気が重なると出やすいサイン</h3>
+                    <h3 className="text-[16px] font-black text-slate-900">天気の影響で出やすいサイン</h3>
                   </div>
                   <ul className="grid gap-2">
-                    {weatherCompat.signs.map((s, idx) => (
+                    {weatherSigns.map((s, idx) => (
                       <li key={idx} className="flex items-center gap-3 rounded-[16px] bg-slate-50 px-5 py-3.5 text-[14px] font-bold text-slate-700 ring-1 ring-inset ring-slate-100">
                         <span className="h-2 w-2 shrink-0 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.6)]" />
                         {s}
@@ -1146,7 +1007,7 @@ function ResultPage({ params }) {
                     <IconCompass className="h-5 w-5 text-[var(--accent)]" />
                     <h3 className="text-[16px] font-black text-slate-900">未病レーダーで分かること</h3>
                   </div>
-                  <div className="text-[13px] leading-relaxed font-bold text-slate-700 mb-6">{weatherCompat.radarBridge}</div>
+                  <div className="text-[13px] leading-relaxed font-bold text-slate-700 mb-6">気圧の変化と体質から、からだの崩れやすさと注意する時間を予報します。暑さ・寒さ・湿気・乾燥は、その日の環境やケア選びに反映します。</div>
                   <Button onClick={() => changeTab("care")} className="w-full shadow-md py-4">整え方を見る</Button>
                 </div>
 
@@ -1169,9 +1030,21 @@ function ResultPage({ params }) {
                   <InsightPanel insight={resultInsight} part="care" statusOnly />
                   <ConstitutionGoals key={id} resultId={id} answers={answers} computed={computed}
                     createdAt={event?.created_at} token={session?.access_token} savedGoal={event?.goal}
-                    previous={event?.previous_goal} onSaved={goal => setEvent(current => ({ ...current, goal }))} />
-
-                  <ResultCareExample example={careExample} explanation={resultInsight.data?.care_example} />
+                    goal={goal} food={goalFood} previous={event?.previous_goal}
+                    onSaved={value => setEvent(current => ({ ...current, goal: value }))}>
+                    <ResultCareExample example={careExample} explanation={resultInsight.data?.care_example} />
+                    {carePreferences.items.length > 0 && (
+                      <details className="rounded-[20px] bg-[#F5F9F6] p-4" data-mimoru-care-connections>
+                        <summary className="cursor-pointer text-sm font-bold text-[#31594D]">体質全体のケア方針</summary>
+                        <div className="mt-3 grid gap-3">
+                          {carePreferences.items.map(item => (
+                            <ResultCarePolicyCard key={item.key} item={item}
+                              explanation={resultInsight.data?.care_connections?.find(row => row.key === item.key)?.explanation} />
+                          ))}
+                        </div>
+                      </details>
+                    )}
+                  </ConstitutionGoals>
 
                   <SavePromptCard
                     isLoggedIn={isLoggedIn}

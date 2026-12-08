@@ -1,11 +1,11 @@
 "use client";
 
 import { ForecastGauge } from "@/app/radar/ForecastGauge";
-import { buildForecastWeatherLoadGroups, getHeroDecorClass, getHeroPanelClass, signalBadgeClass, signalDotClass } from "@/lib/radar_v1/forecastPresentation";
+import { getHeroDecorClass, getHeroPanelClass, signalBadgeClass, signalDotClass } from "@/lib/radar_v1/forecastPresentation";
 import { IconRadar } from "@/components/illust/icons/app";
-import WeatherInfluences from "./WeatherInfluences";
+import ForecastPressureDetails from "./ForecastPressureDetails";
 import Button from "@/components/ui/Button";
-import { getForecastTriggerFactors, signalText, scoreToPercent } from "./HomeForecastStrip";
+import { signalText } from "./HomeForecastStrip";
 
 export default function GuestForecastDemo({ title, bundle, loading, onStart }) {
   if (loading) {
@@ -13,7 +13,7 @@ export default function GuestForecastDemo({ title, bundle, loading, onStart }) {
       <div role="status" aria-label="明日の体調予報デモを読み込み中" className="rounded-[26px] bg-[#FFFDF5] p-4 ring-1 ring-[#E9DAB0]">
         <div className="h-10 animate-pulse rounded-xl bg-amber-100/60" />
         <div className="mx-auto my-5 aspect-square w-[80%] animate-pulse rounded-full bg-amber-100/50" />
-        <div className="grid grid-cols-3 gap-2">{[0, 1, 2].map(key => <div key={key} className="h-20 animate-pulse rounded-2xl bg-amber-100/50" />)}</div>
+        <div className="h-10 animate-pulse rounded-xl bg-amber-100/50" />
       </div>
     );
   }
@@ -29,15 +29,6 @@ export default function GuestForecastDemo({ title, bundle, loading, onStart }) {
 
   const forecast = bundle.forecast;
   const score = forecast.score_display_0_10 ?? forecast.score_precise_0_10 ?? forecast.score_0_10;
-  const weatherGroups = buildForecastWeatherLoadGroups(forecast, getForecastTriggerFactors(forecast))
-    .map((factor, index) => ({ ...factor, fixedOrder: index }))
-    .sort((a, b) => {
-      const aLoad = a?.load != null && Number.isFinite(Number(a.load)) ? Number(a.load) : -1;
-      const bLoad = b?.load != null && Number.isFinite(Number(b.load)) ? Number(b.load) : -1;
-      if (Math.abs(bLoad - aLoad) > 0.000001) return bLoad - aLoad;
-      if (Boolean(a?.isPrimary) !== Boolean(b?.isPrimary)) return a?.isPrimary ? -1 : 1;
-      return Number(a?.fixedOrder || 0) - Number(b?.fixedOrder || 0);
-    });
   const mode = signalText(forecast.signal);
 
   return (
@@ -64,11 +55,7 @@ export default function GuestForecastDemo({ title, bundle, loading, onStart }) {
           </span>
         </div>
 
-        <div
-          role="img"
-          aria-label={`参考体質の明日の体調安定度 ${Math.round(scoreToPercent(score))}／100、${mode}`}
-          className="mt-3 [&_.backdrop-blur-sm]:whitespace-nowrap"
-        >
+        <div className="mt-3">
           <ForecastGauge
             score={score}
             signal={forecast.signal}
@@ -77,7 +64,7 @@ export default function GuestForecastDemo({ title, bundle, loading, onStart }) {
           />
         </div>
 
-        <WeatherInfluences groups={weatherGroups} dayLabel="明日" signal={forecast.signal} compact />
+        <ForecastPressureDetails forecast={forecast} compact />
 
         <div className="mt-4 rounded-[18px] bg-white/70 px-3 py-3 text-[12px] font-bold leading-6 text-slate-600 ring-1 ring-black/5">
           体質チェックをすると、あなたに合わせた明日の体調予報と過ごし方を確認できます。

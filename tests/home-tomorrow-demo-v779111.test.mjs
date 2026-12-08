@@ -18,7 +18,7 @@ test("the guest demo explicitly requests tomorrow and the signed-in fallback req
 test("tomorrow date, hero, mode, signs and explanation all use the same day", () => {
   assert.ok(guest.includes('title={`明日 ${formatYmdJP(pf?.target_date || publicForecastDate)}`}'));
   for (const phrase of ["明日は不安定", "明日はやや不安定", "明日は安定", "明日の体調予報デモを確認中"]) assert.ok(guest.includes(phrase), phrase);
-  for (const phrase of ["明日の体調予報", "明日の体調安定度", "あなたに合わせた明日の体調予報と過ごし方"]) assert.ok(demo.includes(phrase), phrase);
+  for (const phrase of ["明日の体調予報", "あなたに合わせた明日の体調予報と過ごし方"]) assert.ok(demo.includes(phrase), phrase);
   assert.match(guest, /buildGuestSignHints\(pf, pf\.target_date\)/);
   assert.doesNotMatch(guest, /今日| getJstDateString\(0\)/);
 });

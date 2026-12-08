@@ -20,7 +20,7 @@ test("ケア方針欄は方針ピルと一文だけを表示する", () => {
 });
 
 test("予報は影響を表示し、体調の記録後に具体的なケアが開く", () => {
-  assert.match(radarPageSource, /<ForecastGauge[\s\S]*?<WeatherInfluences[\s\S]*?<DailyCheckInCard/);
+  assert.match(radarPageSource, /<ForecastGauge[\s\S]*?<ForecastPressureDetails[\s\S]*?<DailyCheckInCard/);
   assert.doesNotMatch(radarPageSource, /今日の見立て|明日の見立て|getForecastModeLead/);
   assert.doesNotMatch(radarPageSource, /bodySigns\.map|出やすいサイン/);
   assert.doesNotMatch(radarPageSource, /lifestylePlan\.forecast_insight|lifestyleContextChips|foodContextChips/);

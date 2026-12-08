@@ -16,13 +16,13 @@ test("guest demo reuses the real forecast gauge, without inventing another scale
   assert.match(demo, /coreCode=\{null\}/);
   assert.doesNotMatch(demo, /<svg|ForecastBar|hedgehog|brake_batt_small/);
   assert.match(gauge, /animatedScore \* 10/);
-  assert.ok(demo.includes("[&_.backdrop-blur-sm]:whitespace-nowrap"));
+  assert.match(gauge, /aria-label=\{points == null/);
 });
 
 test("the display score preserves precision and zero before falling back to the raw score", () => {
   assert.match(demo, /forecast\.score_display_0_10 \?\? forecast\.score_precise_0_10 \?\? forecast\.score_0_10/);
   assert.match(demo, /score=\{score\}/);
-  assert.match(demo, /Math\.round\(scoreToPercent\(score\)\)/);
+  assert.match(gauge, /forecastDisplayPoints\(score\)/);
 });
 
 test("hero, both CTA entries, region choice, signs and start-guide order remain", () => {
@@ -38,13 +38,9 @@ test("hero, both CTA entries, region choice, signs and start-guide order remain"
   assert.doesNotMatch(signedIn, /<GuestForecastDemo/);
 });
 
-test("weather loads use the same shared presentation function as the real forecast", async () => {
-  assert.match(demo, /buildForecastWeatherLoadGroups\(forecast, getForecastTriggerFactors\(forecast\)\)/);
-  assert.match(await source("app/radar/utils.js"), /buildForecastWeatherLoadGroups\(forecast, forecast \? getForecastTriggerFactors\(forecast\) : \[\]\)/);
-  assert.match(demo, /factor\.loadLevelLabel/);
-  assert.match(demo, /factor\.detailLabel/);
-  assert.match(demo, /triggerKey=\{factor\.key\}/);
-  assert.match(await source("app/radar/page.js"), /getForecastWeatherLoadGroups\(forecast\)/);
+test("public and personalized forecasts share the pressure-window presentation", async () => {
+  assert.match(demo, /<ForecastPressureDetails forecast=\{forecast\} compact/);
+  assert.match(await source("app/radar/page.js"), /<ForecastPressureDetails forecast=\{forecast\}/);
 });
 
 test("all three public weather groups keep their phenomenon labels and high/middle/low values", () => {

@@ -75,12 +75,12 @@ test("明日の見立ては数値差と天気要因の差から全文を組み�
     },
   );
 
-  assert.match(lower, /^明日は今日より安定度が高い見込み。/);
+  assert.match(lower, /^明日は今日より崩れにくい見込み。/);
   assert.match(lower, /湿気の負担は続きますが、気圧変動は弱まる見込みです。/);
   assert.match(lower, /今夜は/);
-  assert.match(higher, /^明日は今日より安定度が低い見込み。/);
+  assert.match(higher, /^明日は今日より崩れやすい見込み。/);
   assert.match(higher, /高温は今日より強まる見込みです。/);
-  assert.match(similar, /^明日の安定度は今日とほぼ同じ。/);
+  assert.match(similar, /^明日の崩れやすさは今日とほぼ同じ。/);
   assert.match(similar, /湿気の負担は明日も続く見込みです。/);
   assert.doesNotMatch(similar, /出やすい日|なりやすい日/);
   assert.doesNotMatch(lower, /明日は明日は/);
@@ -106,7 +106,7 @@ test("文章ヘルパーは比較データなしで動作し、予報画面は�
   assert.match(today, /^今日は/);
   assert.match(tomorrowWithoutComparison, /^明日は/);
   assert.match(page, /if \(shouldRefreshBothDates\)[\s\S]*?targetDate === today \? tomorrow : today/);
-  assert.match(page, /<WeatherInfluences groups=\{weatherLoadGroups\}/);
+  assert.match(page, /<ForecastPressureDetails forecast=/);
   assert.doesNotMatch(page, /getForecastModeLead|todayComparisonScore/);
   assert.doesNotMatch(page, /体調ゆらぎ予報/);
   assert.match(gauge, /<tspan fontSize="34">\{animatedIndex\}<\/tspan>/);

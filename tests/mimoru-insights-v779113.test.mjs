@@ -12,7 +12,8 @@ const runner=await createScenarioRunner();
 const {buildMimoruProfileContext,buildInsightGenerationInput}=await runner.load('lib/mimoru/explanationContext.js');
 const {buildConnectionReference,SYMPTOM_CONNECTIONS,MIMORU_KNOWLEDGE_VERSION}=await runner.load('lib/mimoru/explanationKnowledge.js');
 const {buildForecastReasoningContext}=await runner.load('lib/records/forecastReasoning.js');
-const affinity=await runner.load('lib/radar_v1/personalizeForecastV2.js');
+const {buildWeatherGuide}=await runner.load('lib/diagnosis/v2/weatherGuide.js');
+const {goalProjection}=await runner.load('lib/diagnosis/v2/goals.js');
 const ui=await runner.load('app/radar/utils.js');
 const {buildDisplayedCareItems}=await runner.load('lib/radar_v1/careActionItems.js');
 const {buildCareExplanationItems,buildResultCareExplanationInput}=await runner.load('lib/mimoru/careExplanationInput.js');
@@ -41,7 +42,7 @@ function dbRows(rows) {
 const profile={...runner.profiles[2].constitution,symptom_focus:'headache'};
 async function subjects(db,opts={}){return injected('lib/mimoru/subjects.js',{
  supabaseServer:db,dailyCareInputs,DAILY_MOODS,symptomDescriptions,loadDailyCheckIn:async()=>opts.checkIn||null,loadRecordsProfile:async()=>opts.profile||profile,loadRecentCompletedCare:async()=>opts.completed||[],
- buildMimoruProfileContext,buildForecastReasoningContext,...affinity,scoreDiagnosis,validateDiagnosisAnswers,
+ buildMimoruProfileContext,buildForecastReasoningContext,buildWeatherGuide,goalProjection,scoreDiagnosis,validateDiagnosisAnswers,
  loadResultProfileState:async()=>({is_current:opts.current!==false}),hasValidGuestToken:async()=>opts.guestTokenValid===true,SYMPTOM_LABELS,...ui,buildDisplayedCareItems,buildCareExplanationItems,buildResultCareExplanationInput,buildCareExplanationTargets,buildResultCareExample,addDaysYmd,jstDateString:()=>today,
 },['constitutionInput','normalizeInsightProfile','loadProfileConstitutionInput','loadResultSubject','loadForecastSubject']);}
 const baseFns=await subjects(dbRows({}));

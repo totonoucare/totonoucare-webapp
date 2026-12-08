@@ -120,7 +120,7 @@ test('an evening run sends tomorrow’s forecast with a delivery deadline at JST
   const h = harness({ now: '2026-10-07T14:59:30Z', score: 9 });
   const result = await h.run({ kind: 'night' });
   assert.equal(result.target_date, '2026-10-08');
-  assert.equal(h.sends[0].payload.title, '明日の体調安定度予報');
+  assert.equal(h.sends[0].payload.title, '明日の体調予報');
   assert.equal(h.sends[0].payload.url, '/radar?date=2026-10-08');
   assert.equal(h.sends[0].ttlSeconds, 30);
 });
