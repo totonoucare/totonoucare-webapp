@@ -1551,7 +1551,7 @@ export default function RadarPage() {
               {error}
             </div>
           ) : null}
-          <Module data-forecast-overview className="relative overflow-hidden p-3.5 sm:p-5">
+          <Module data-forecast-overview aria-labelledby="forecast-overview-heading" className="relative overflow-hidden p-3.5 sm:p-5">
             <div
               className={[
                 "relative overflow-hidden rounded-[30px] px-3.5 py-4 shadow-[0_18px_50px_-22px_rgba(15,23,42,0.28)] sm:px-5 sm:py-5",
@@ -1586,10 +1586,10 @@ export default function RadarPage() {
                       <IconRadar className="h-8 w-8" />
                     </div>
                     <div className="min-w-0">
-                      <div className="text-[15px] font-black tracking-tight text-slate-900">
+                      <h2 id="forecast-overview-heading" className="text-[15px] font-black tracking-tight text-slate-900">
                         {scoreCardTitle}
-                      </div>
-                      <p className="mt-0.5 text-xs leading-4 text-slate-600">体質と気圧の変化から予報</p>
+                      </h2>
+                      <p className="mt-0.5 text-xs leading-4 text-slate-600">気圧の変化 × あなたの体質</p>
                     </div>
                   </div>
 
@@ -1618,17 +1618,19 @@ export default function RadarPage() {
                         animationKey={`${bundle?.target_date || ""}-${currentForecastScore}-${forecast.signal}-${triggerKey}-${coreCode || "guide"}`}
                         coreCode={coreCode}
                       />}
-                  <ForecastPressureDetails forecast={forecast} coarse={displayDateMode === "future"} />
+                  <ForecastPressureDetails forecast={forecast} constitution={riskContext?.constitution_context} coarse={displayDateMode === "future"} />
                 </div>
               </div>
             </div>
+            {selectedIsToday ? (
+              <ForecastEnvironment presentation={environmentPresentation} className="mt-5 px-1.5 pb-1.5" />
+            ) : (
+              <div id="daily-care-section" tabIndex={-1} aria-labelledby="daily-care-heading" className="mt-5 px-1.5 pb-1.5">
+                <DayAdvice forecast={forecast} coreCode={coreCode} environment={environmentPresentation} />
+              </div>
+            )}
           </Module>
-          {selectedIsToday && (environmentPresentation.featured.length > 0 || environmentPresentation.additional.length > 0) && (
-            <Module className="bg-white p-5 ring-1 ring-[#DEEAE2]">
-              <ForecastEnvironment presentation={environmentPresentation} />
-            </Module>
-          )}
-          <Module
+          {selectedIsToday && <Module
             id="daily-care-section"
             tabIndex={-1}
             aria-labelledby="daily-care-heading"
@@ -1637,11 +1639,11 @@ export default function RadarPage() {
               careTone.ring,
             ].join(" ")}
           >
-            {selectedIsToday ? <DailyCareIntro
+            <DailyCareIntro
               signal={forecast.signal}
               yesterdayCheckIn={readyCheckIn?.yesterdayCheckIn}
               careReady={careReady}
-            /> : <DayAdvice forecast={forecast} coreCode={coreCode} environment={environmentPresentation} />}
+            />
             {selectedIsToday && currentCareActionKeys.size > 0 && <p role="status" className="my-3 rounded-2xl bg-[#EAF7F1] p-3 text-sm font-bold text-[#24564C]">ミモル「今日のケアを記録したよ」</p>}
 
             {selectedIsToday ? <DailyCheckInCard key={checkInKey} checkIn={checkIn}
@@ -2120,7 +2122,7 @@ export default function RadarPage() {
               </div>
             ) : null}
             </> : null}
-          </Module>
+          </Module>}
 
           {!session && guestId ? <ForecastSavePrompt resultId={guestId} targetDate={activeTargetDate} /> : null}
 

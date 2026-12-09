@@ -16,6 +16,7 @@ import AppShell, { Module, ModuleHeader } from "@/components/layout/AppShell";
 import { setTemporaryResult } from "@/lib/guestExperienceClient";
 import { supabase } from "@/lib/supabaseClient";
 import {
+  MATERIAL_SCORE_LABELS,
   SYMPTOM_LABELS,
   getCoreLabel,
   getSubLabels,
@@ -788,7 +789,7 @@ function ResultPage({ params }) {
                               </div>
                               <div className="min-w-0">
                                 {/* 見切れ防止のため truncate を使わず leading-snug を指定 */}
-                                <div className="text-[16px] font-black tracking-tight text-slate-900 leading-snug">{s.title}</div>
+                                <div className="text-[16px] font-black tracking-tight text-slate-900 leading-snug">{MATERIAL_SCORE_LABELS[s.code]}</div>
                                 <div className="mt-2 text-[13px] leading-relaxed font-bold text-slate-600">{s.action_hint}</div>
                               </div>
                             </div>
@@ -952,22 +953,27 @@ function ResultPage({ params }) {
 
           {tab === "compat" ? (
             <Card>
-              <CardHeader icon={<IconCloud />} title="天気との相性" sub="気象変化による崩れやすさの傾向" />
+              <CardHeader icon={<IconCloud />} title="天気との相性" sub="気圧・気温・空気の湿り具合" />
               
               {/* ★ 相性タブ：SoftPanelの入れ子を廃止し、フラットな構成へ */}
               <div className="px-5 sm:px-6 pb-8 pt-6 space-y-8">
                 <InsightPanel insight={resultInsight} part="weather" statusOnly />
                 <section className="space-y-2 rounded-[24px] bg-[#EAF5EF] p-5 text-[#24473B]" aria-labelledby="pressure-compat-title" data-mimoru-weather-connections>
                   <h3 id="pressure-compat-title" className="flex items-center gap-2 text-base font-black">
-                    <WeatherIcon triggerKey="pressure_shift" className="h-6 w-6" />気圧変動との相性
+                    <WeatherIcon triggerKey="pressure_shift" className="h-6 w-6" />気圧の変化
                   </h3>
-                  {[weatherCompat.pressure.body, weatherCompat.pressure.directionNote, weatherCompat.pressure.answerNote]
-                    .filter(Boolean).map(note => <p key={note} className="text-sm leading-7">{note}</p>)}
+                  <p className="text-sm leading-7">{weatherCompat.pressure.body}</p>
+                  {weatherCompat.pressure.directionNote && (
+                    <div className="border-t border-[#CFE0D5] pt-3">
+                      <h4 className="text-sm font-black">{weatherCompat.pressure.directionTitle}</h4>
+                      <p className="mt-1.5 text-sm leading-7">{weatherCompat.pressure.directionNote}</p>
+                    </div>
+                  )}
                 </section>
 
                 {weatherCompat.environment.length > 0 && (
                   <section className="space-y-3">
-                    <h3 className="text-base font-black text-slate-900">気をつけたい気象環境</h3>
+                    <h3 className="text-base font-black text-slate-900">気温と空気の湿り具合</h3>
                     {weatherCompat.environment.map(({ key, label, body }) => (
                       <div key={key} className="rounded-[20px] bg-slate-50 p-4 ring-1 ring-slate-100">
                         <h4 className="flex items-center gap-2 font-black text-slate-900">

@@ -1,7 +1,53 @@
 import { useState } from "react";
 import Link from "next/link";
+import { SubIllust } from "@/components/illust/sub";
 import { goalOptions, goalProjection } from "@/lib/diagnosis/v2/goals";
 import { MATERIAL_SCORE_LABELS } from "@/lib/diagnosis/v2/labels";
+
+function GoalScoreRow({ label, score, tone }) {
+  const isTarget = tone === "target";
+  const barColor = isTarget ? "bg-[#4B907D]" : "bg-[#BC8642]";
+  return (
+    <div className="grid grid-cols-[4.4rem_3.2rem_minmax(0,1fr)] items-center gap-2.5">
+      <dt className="text-xs font-bold text-[#3F544B]">{label}</dt>
+      <dd className="contents">
+        <span className={`justify-self-end rounded-lg px-1.5 py-0.5 text-[16px] font-black tabular-nums ${isTarget ? "bg-[#E4F1EA] text-[#245A4B]" : "bg-[#FBF0DA] text-[#754817]"}`}>{score}<span className="sr-only">点</span></span>
+        <div aria-hidden="true" className="h-2.5 overflow-hidden rounded-full bg-[#E6EDE7]">
+          <div className={`h-full rounded-full ${barColor}`} style={{ width: score + "%" }} />
+        </div>
+      </dd>
+    </div>
+  );
+}
+
+function GoalScoreCard({ goal, currentScore }) {
+  const change = Math.round((goal.target - currentScore) * 10) / 10;
+  return (
+    <section className="rounded-[24px] border border-[#CFDFD3] bg-[#F3F8F3] p-4 text-[#24473B]" aria-labelledby="goal-material-title">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span aria-hidden="true" className="grid h-12 w-12 shrink-0 place-items-center rounded-[16px] bg-white shadow-sm ring-1 ring-[#DDE8DF]">
+            <SubIllust code={goal.material} size="sm" />
+          </span>
+          <div>
+            <p className="text-[11px] font-bold text-[#526C5F]">目標に関係する傾向</p>
+            <h4 id="goal-material-title" className="text-[17px] font-black leading-tight">{MATERIAL_SCORE_LABELS[goal.material]}</h4>
+          </div>
+        </div>
+        {change < 0 && (
+          <span className="rounded-full bg-[#D9EEE3] px-2.5 py-1.5 text-xs font-bold tabular-nums text-[#245A4B]">
+            {Math.abs(change)}点下げる目安
+          </span>
+        )}
+      </div>
+      <dl className="mt-4 space-y-2.5 rounded-[16px] bg-white/90 px-3 py-3 ring-1 ring-[#DFEBE2]">
+        <GoalScoreRow label="今回" score={currentScore} tone="current" />
+        <GoalScoreRow label="次の目安" score={goal.target} tone="target" />
+      </dl>
+      <p className="mt-3 text-xs leading-5 text-[#526C5F]">次のチェックで「{goal.currentLabel}」から「{goal.nextLabel}」に変わった場合の換算値です。</p>
+    </section>
+  );
+}
 
 export default function ConstitutionGoals({
   resultId, answers, computed, createdAt, token, savedGoal, goal, previous, onSaved, food, children,
@@ -40,25 +86,16 @@ export default function ConstitutionGoals({
         <option value="">目標を選ぶ</option>{options.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
       </select></label>}
     {error && <p role="alert">{error}</p>}
-    {goal && Number.isFinite(currentScore) && (
-      <div className="rounded-[20px] bg-[#EFF7F2] p-4 text-sm text-[#24473B]">
-        <h4 className="font-bold">目標に関係する傾向</h4>
-        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-2">
-          <span className="font-bold">{MATERIAL_SCORE_LABELS[goal.material]}</span>
-          <span className="tabular-nums">現在 {currentScore} → 目安 {goal.target}</span>
-        </div>
-        <div aria-hidden="true" className="relative mt-3 h-2 rounded-full bg-[#D9E7DF]">
-          <div className="h-full rounded-full bg-[#5B9B88]" style={{ width: currentScore + "%" }} />
-          <span className="absolute -top-1 h-4 border-l-2 border-[#24473B]" style={{ left: goal.target + "%" }} />
-        </div>
-        <p className="mt-3 text-xs leading-5 text-[#39594D]">次のチェックで頻度を「{goal.currentLabel}」から「{goal.nextLabel}」と答えた場合の換算目安です。</p>
-      </div>
+    {goal && Number.isFinite(currentScore) && Number.isFinite(goal.target) && (
+      <GoalScoreCard goal={goal} currentScore={currentScore} />
     )}
-    {goal && (
-      <div className="rounded-[20px] bg-slate-50 p-4">
-        <h4 className="text-sm font-bold">日常で意識すること</h4>
-        <p className="mt-2 text-sm leading-6 text-slate-700">{goal.dailyAction}</p>
-      </div>
+    {goal?.habit && (
+      <section className="rounded-[20px] border border-[#E0E9E3] bg-[#F9FBF9] p-4">
+        <p className="text-[11px] font-bold text-[#426758]">次のチェックまでに変える習慣</p>
+        <h4 className="mt-1 text-base font-black leading-6 text-slate-900">{goal.habit.title}</h4>
+        <p className="mt-2 text-sm leading-6 text-slate-700">{goal.habit.why}</p>
+        <p className="mt-2 text-sm leading-6 text-slate-700">{goal.habit.practice}</p>
+      </section>
     )}
     {food && (
       <section className="rounded-[20px] bg-[#FBF6E9] p-4 text-[#56421E]">
