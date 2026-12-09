@@ -50,6 +50,32 @@ function GoalScoreCard({ goal, currentScore }) {
   );
 }
 
+function PreviousGoalReview({ goal, previousScore, currentScore }) {
+  return (
+    <section className="rounded-[20px] border border-[#DFE9E2] bg-[#F5F9F6] p-4 text-[#24473B]" aria-labelledby="previous-goal-title">
+      <h3 id="previous-goal-title" className="text-sm font-black">前回の目標を振り返る</h3>
+      <p className="mt-1 text-sm font-bold leading-6">{goal.label}</p>
+      <div className="mt-3 rounded-[16px] bg-white p-3 ring-1 ring-[#E2EAE4]">
+        <p className="text-sm font-bold">{MATERIAL_SCORE_LABELS[goal.material]}</p>
+        <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2.5">
+          <dl>
+            <dt className="text-xs text-[#4C6358]">前回の結果</dt>
+            <dd className="mt-0.5 text-xl font-bold tabular-nums">{Math.round(previousScore)}<span className="ml-0.5 text-xs">点</span></dd>
+          </dl>
+          <span aria-hidden="true" className="text-[#658478]">→</span>
+          <dl>
+            <dt className="text-xs text-[#4C6358]">今回の結果</dt>
+            <dd className="mt-0.5 text-xl font-bold tabular-nums">{Math.round(currentScore)}<span className="ml-0.5 text-xs">点</span></dd>
+          </dl>
+        </div>
+        <p className="mt-2.5 border-t border-[#E2EAE4] pt-2 text-xs text-[#4C6358]">
+          前回の目安 <strong className="ml-1 tabular-nums text-[#24473B]">{Math.round(goal.target)}点</strong>
+        </p>
+      </div>
+    </section>
+  );
+}
+
 export default function ConstitutionGoals({
   resultId, answers, computed, createdAt, token, savedGoal, goal, previous, onSaved, food, children,
 }) {
@@ -79,10 +105,14 @@ export default function ConstitutionGoals({
   }
 
   return <section className="space-y-4">
+    {previousGoal && (
+      <PreviousGoalReview
+        goal={previousGoal}
+        previousScore={previous.scores[previousGoal.material]}
+        currentScore={computed.material_scores[previousGoal.material]}
+      />
+    )}
     <h3 className="text-lg font-black">次のチェックまでの目標</h3>
-    {previousGoal && <p className="rounded-xl bg-[#EFF7F2] p-3 text-sm">前回の目標「{previousGoal.label}」<br />
-      {MATERIAL_SCORE_LABELS[previousGoal.material]}　前回 {Math.round(previous.scores[previousGoal.material])}
-      {" ／ 目安 "}{Math.round(previousGoal.target)}{" ／ 今回 "}{Math.round(computed.material_scores[previousGoal.material])}</p>}
     {options.length > 0 && <label className="block text-sm font-bold">どう過ごせるようになりたい？
       <select className="mt-2 w-full rounded-xl border bg-white p-3" disabled={saving} value={savedGoal || ""} onChange={e => save(e.target.value)}>
         <option value="">目標を選ぶ</option>{options.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
