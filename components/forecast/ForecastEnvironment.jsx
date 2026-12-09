@@ -47,19 +47,19 @@ function EnvironmentCard({ caution }) {
   );
 }
 
-export default function ForecastEnvironment({ presentation }) {
+export default function ForecastEnvironment({ presentation, className = "" }) {
   const { featured, additional } = presentation;
   if (!featured.length && !additional.length) return null;
   return (
-    <section aria-labelledby="forecast-environment-title" className="space-y-3">
+    <section aria-labelledby="forecast-environment-title" className={`space-y-3 ${className}`}>
       <div>
-        <h3 id="forecast-environment-title" className="text-base font-black text-slate-900">その日の気象環境</h3>
-        <p className="mt-1 text-xs leading-5 text-slate-600">屋外の気温と露点をもとにした過ごし方の目安です。</p>
+        <h3 id="forecast-environment-title" className="text-base font-black text-slate-900">気温と空気の湿り具合</h3>
+        <p className="mt-1 text-xs leading-5 text-slate-600">屋外の気温と露点から、暑さや冷え、湿気や乾燥への備えを見ます。</p>
       </div>
       {featured.map(caution => <EnvironmentCard key={caution.key} caution={caution} />)}
       {additional.length > 0 && (
         <details className="rounded-[18px] bg-white px-3 py-2.5 text-sm ring-1 ring-[#DEEAE2]">
-          <summary className="cursor-pointer font-bold text-[#31594D]">{featured.length ? "ほかの気象環境" : "気象環境の詳しい案内"}<span className="ml-2 text-xs font-normal">{additional.map(entry => entry.name || entry.label).join("・")}</span></summary>
+          <summary className="cursor-pointer font-bold text-[#31594D]">{featured.length ? "ほかの天気の影響" : "詳しい時間帯と過ごし方"}<span className="ml-2 text-xs font-normal">{additional.map(entry => entry.name || entry.label).join("・")}</span></summary>
           <div className="mt-3 space-y-3">
             {additional.map(caution => <EnvironmentCard key={caution.key} caution={caution} />)}
           </div>

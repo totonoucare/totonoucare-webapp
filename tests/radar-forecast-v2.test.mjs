@@ -749,9 +749,11 @@ test("today remains morning-fixed and only tomorrow refreshes in the evening", (
   assert.match(notificationSource, /generationSlot: "notification_fallback"/);
 });
 
-test("forecast UI uses the shared pressure windows and a separate environment section", () => {
+test("forecast UI presents pressure and temperature in the same forecast panel", () => {
   assert.match(radarPageSource, /<ForecastPressureDetails forecast=\{forecast\}/);
-  assert.match(radarPageSource, /<ForecastEnvironment presentation=\{environmentPresentation\}/);
+  const overview = radarPageSource.slice(radarPageSource.indexOf("<Module data-forecast-overview"),
+    radarPageSource.indexOf("{selectedIsToday && <Module"));
+  assert.match(overview, /<ForecastPressureDetails[\s\S]+<ForecastEnvironment presentation=\{environmentPresentation\}/);
   assert.doesNotMatch(radarPageSource, /<WeatherInfluences|<PressureWindows/);
 });
 
@@ -826,9 +828,9 @@ test("constitution guide shares V2 affinities and treats pressure as one slot", 
 });
 
 test("forecast and constitution copy reflect the V2 hierarchy while keeping metaphors concrete", () => {
-  assert.match(radarPageSource, /selectedIsToday \? <DailyCareIntro[\s\S]*? : <DayAdvice/);
+  assert.match(radarPageSource, /<DayAdvice[\s\S]*?\{selectedIsToday && <Module[\s\S]*?<DailyCareIntro/);
   assert.match(dailyCareIntroSource, /今日のケア/);
-  assert.match(resultPageSource, /気圧変動との相性/);
+  assert.match(resultPageSource, /気圧の変化/);
   assert.doesNotMatch(resultPageSource, /天候の影響がストレートに現れやすくなります/);
   assert.match(radarUtilsSource, /食後の重さが残りやすい日/);
   assert.match(radarUtilsSource, /冷たいものや甘いものが続くとお腹まわりがもたつきやすくなります/);
@@ -894,6 +896,6 @@ test("temperature wording separates change absolute load and safety caution", ()
   assert.match(radarUtilsSource, /if \(direction === "down"\) return "気温低下"/);
   assert.match(radarUtilsSource, /return "寒暖差"/);
   assert.doesNotMatch(radarUtilsSource, /気温差/);
-  assert.match(forecastEnvironmentSource, /その日の気象環境/);
+  assert.match(forecastEnvironmentSource, /気温と空気の湿り具合/);
   assert.match(forecastEnvironmentSource, /屋外の気温と露点/);
 });

@@ -6,7 +6,7 @@ import { normalizeMetnoForTargetDate, hasPressureInterval } from "../lib/radar_v
 import { forecastDisplayPoints } from "../lib/radar_v1/forecastPresentation.js";
 import { buildPressureForecastPresentation } from "../lib/radar_v1/pressureForecastPresentation.js";
 import { buildEnvironmentPresentation } from "../lib/radar_v1/environmentPresentation.js";
-import { buildWeatherGuide } from "../lib/diagnosis/v2/weatherGuide.js";
+import { buildWeatherGuide, forecastPressureReason } from "../lib/diagnosis/v2/weatherGuide.js";
 import { goalProjection } from "../lib/diagnosis/v2/goals.js";
 
 function weather(pressures, temp = 24, rh = 50, step = 1) {
@@ -134,16 +134,52 @@ test("欠測間をつながず、遠い日の環境案内は時間幅を粗く�
   assert.equal(buildEnvironmentPresentation(borderline.environmental_cautions).additional.length, 1);
 });
 
-test("天気相性は気圧を独立して説明し、補正の小さい方向差を強調しない", () => {
+test("天気相性と当日の予報は、体力と気圧の向きがどう響くかを同じ見立てで伝える", () => {
   const guide = buildWeatherGuide({
     computed: { core_code: "brake_batt_small", axes: { reaction_score: -0.8, reserve_score: -0.8 }, material_scores: { fluid_damp: 86 } },
     answers: { env_vectors: ["pressure_shift"] },
   });
-  assert.match(guide.pressure.body, /上昇・低下|両方向/);
-  assert.match(guide.pressure.directionNote, /上昇時/);
-  assert.match(guide.pressure.answerNote, /「気圧の変化」/);
-  assert.ok(guide.environment.some(row => row.key === "damp"));
-  assert.ok(guide.environment.every(row => !row.key.startsWith("pressure")));
+  assert.match(guide.pressure.body, /調子を保つ力.*体力が少なめ.*上昇・低下のどちらでも/);
+  assert.match(guide.pressure.directionNote, /締まる向き.*ブレーキ優位.*重だるさ/);
+  assert.ok(!Object.hasOwn(guide.pressure, "answerNote"));
+  assert.match(forecastPressureReason(guide.pressure, "up"), /締まる向き.*ブレーキ優位.*重だるさ/);
+  assert.match(forecastPressureReason(guide.pressure, "down"), /体力が少なめ/);
+  const accel = buildWeatherGuide({ computed: { axes: { reaction_score: .8 } } });
+  assert.match(accel.pressure.directionNote, /広がる向き.*アクセル優位.*張り/);
+  assert.match(forecastPressureReason(accel.pressure, "down"), /広がる向き.*アクセル優位.*張り/);
   const balanced = buildWeatherGuide({ computed: { axes: { reaction_score: .1 } } });
   assert.equal(balanced.pressure.directionNote, null);
+  assert.equal(forecastPressureReason(null, "up"), null);
+});
+
+test("天気相性は寒暖と湿燥からそれぞれ最大一つを示し、当日の気温・露点評価には両側を使える", () => {
+  const history = {
+    core_code: "brake_batt_small",
+    axes: { reaction_score: -.35, cold_score: .9, heat_score: .7 },
+    material_scores: { qi_deficiency: 82, fluid_damp: 78, fluid_deficiency: 55 },
+  };
+  const guide = buildWeatherGuide({ computed: history });
+  assert.deepEqual(guide.environment.map(row => row.key), ["cold", "damp"]);
+  assert.deepEqual(guide.environmentKeys, ["cold", "heat", "damp", "dry"]);
+  const heatAndDry = buildWeatherGuide({
+    computed: { ...history, axes: { reaction_score: .35, cold_score: .2, heat_score: .95 },
+      material_scores: { qi_stagnation: 78, fluid_deficiency: 90 } },
+    answers: { env_vectors: ["dryness_up"] },
+  });
+  assert.deepEqual(heatAndDry.environment.map(row => row.key), ["heat", "dry"]);
+  assert.deepEqual(buildWeatherGuide({ computed: { axes: { cold_score: .8, heat_score: .8 } } }).environment, []);
+});
+
+test("夕方まで動く目標には食後の反応と疲れの残り方に合う習慣を案内する", () => {
+  const answers = { fatigue_easy: "often" };
+  const meal = goalProjection({ ...answers, postmeal_burden: "often", movement_response: "more_tired" }, "fatigue_easy");
+  assert.match(meal.habit.why, /食べたものを力に変える/);
+  assert.match(meal.habit.practice, /午後|補食/);
+  assert.doesNotMatch(meal.habit.practice, /歩く|休む/);
+  const train = goalProjection({ ...answers, movement_response: "easier", recovery_lag: "rare" }, "fatigue_easy");
+  assert.match(train.habit.practice, /5分.*その日と翌朝/);
+  const recovery = goalProjection({ ...answers, movement_response: "easier", recovery_lag: "often" }, "fatigue_easy");
+  assert.doesNotMatch(recovery.habit.practice, /歩く/);
+  const stiff = goalProjection({ fixed_discomfort: "often" }, "fixed_discomfort");
+  assert.match(stiff.habit.practice, /キーボード/);
 });
