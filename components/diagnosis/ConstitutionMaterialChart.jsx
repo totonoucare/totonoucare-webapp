@@ -18,7 +18,8 @@ export default function ConstitutionMaterialChart({ scores, highlighted = [] }) 
   if (values.some(value => !Number.isFinite(value))) return null;
 
   const points = values.map((value, index) => vertex(index, Math.max(0, Math.min(100, value)) / 100));
-  const summary = axes.map(([, label], index) => `${label}${values[index]}点`).join("、");
+  const displayedScores = values.map(Math.round);
+  const summary = axes.map(([, label], index) => `${label}${displayedScores[index]}点`).join("、");
 
   return (
     <div className="mb-5 rounded-[24px] bg-[#F5FAF7] ring-1 ring-[#DFEBE3] px-3 pb-3 pt-1">
@@ -43,7 +44,7 @@ export default function ConstitutionMaterialChart({ scores, highlighted = [] }) 
             <g key={key}>
               <circle cx={x} cy={y} r={selected ? 5 : 3.5} fill={color} stroke="white" strokeWidth="1" />
               <text x={labelX} y={labelY} textAnchor="middle" fontSize="13" fill="#213F35">{label}</text>
-              <text x={labelX} y={labelY + 20} textAnchor="middle" fontSize="16" fill={color}>{values[index]}</text>
+              <text x={labelX} y={labelY + 20} textAnchor="middle" fontSize="16" fill={color}>{displayedScores[index]}</text>
             </g>
           );
         })}

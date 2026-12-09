@@ -139,7 +139,7 @@ test("天気相性と当日の予報は、体力と気圧の向きがどう響�
     computed: { core_code: "brake_batt_small", axes: { reaction_score: -0.8, reserve_score: -0.8 }, material_scores: { fluid_damp: 86 } },
     answers: { env_vectors: ["pressure_shift"] },
   });
-  assert.match(guide.pressure.body, /調子を保つ力.*体力が少なめ.*上昇・低下のどちらでも/);
+  assert.match(guide.pressure.body, /体力が少なめ.*調子を保つ余裕.*上昇・低下のどちらでも/);
   assert.match(guide.pressure.directionNote, /締まる向き.*ブレーキ優位.*重だるさ/);
   assert.ok(!Object.hasOwn(guide.pressure, "answerNote"));
   assert.match(forecastPressureReason(guide.pressure, "up"), /締まる向き.*ブレーキ優位.*重だるさ/);

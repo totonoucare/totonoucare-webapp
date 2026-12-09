@@ -790,7 +790,7 @@ test("weather peak chips use compact valid times and preserve midnight", () => {
   assert.match(weatherInfluencesSource, /IconBolt/);
 });
 
-test("weather icons separate temperature state direction and mixed changes", () => {
+test("weather icons separate temperature state direction and mixed changes", async () => {
   assert.match(weatherIconSource, /export function IconWeatherHighTemperature/);
   assert.match(weatherIconSource, /export function IconWeatherTemperatureDown/);
   assert.match(weatherIconSource, /export function IconWeatherTemperatureSwing/);
@@ -800,7 +800,15 @@ test("weather icons separate temperature state direction and mixed changes", () 
   assert.match(weatherIconSource, /physicalDirection === "up".*return "temperature_up"/s);
   assert.match(weatherIconSource, /physicalDirection === "down".*return "temperature_down"/s);
   assert.match(weatherIconSource, /return "temperature_swing"/);
-  assert.match(weatherIconSource, /physicalDirection === "mixed".*return "pressure_mixed"/s);
+  const resolver = weatherIconSource.slice(
+    weatherIconSource.indexOf("export function resolveWeatherIconKey("),
+    weatherIconSource.indexOf("export function WeatherIcon("),
+  );
+  const { resolveWeatherIconKey } = await import(`data:text/javascript;base64,${Buffer.from(resolver).toString("base64")}`);
+  assert.equal(resolveWeatherIconKey("pressure_shift"), "pressure_mixed");
+  assert.equal(resolveWeatherIconKey("pressure_shift", "mixed"), "pressure_mixed");
+  assert.equal(resolveWeatherIconKey("pressure_shift", "up"), "pressure_up");
+  assert.equal(resolveWeatherIconKey("pressure_shift", "down"), "pressure_down");
   assert.match(radarUtilsSource, /return "temp_shift"/);
   assert.doesNotMatch(radarUtilsSource, /return direction === "down" \? "cold" : "heat"/);
   assert.match(weatherInfluencesSource, /direction: primary\.direction/);

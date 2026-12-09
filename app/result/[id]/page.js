@@ -958,15 +958,19 @@ function ResultPage({ params }) {
               {/* ★ 相性タブ：SoftPanelの入れ子を廃止し、フラットな構成へ */}
               <div className="px-5 sm:px-6 pb-8 pt-6 space-y-8">
                 <InsightPanel insight={resultInsight} part="weather" statusOnly />
-                <section className="space-y-2 rounded-[24px] bg-[#EAF5EF] p-5 text-[#24473B]" aria-labelledby="pressure-compat-title" data-mimoru-weather-connections>
-                  <h3 id="pressure-compat-title" className="flex items-center gap-2 text-base font-black">
-                    <WeatherIcon triggerKey="pressure_shift" className="h-6 w-6" />気圧の変化
+                <section className="rounded-[24px] bg-[#EAF5EF] p-4 text-[#24473B]" aria-labelledby="pressure-compat-title" data-mimoru-weather-connections>
+                  <h3 id="pressure-compat-title" className="flex items-center gap-2.5 text-base font-black">
+                    <WeatherIcon triggerKey="pressure_shift" className="h-7 w-7 shrink-0" />
+                    気圧の変化
                   </h3>
-                  <p className="text-sm leading-7">{weatherCompat.pressure.body}</p>
+                  <p className="mt-2 text-sm leading-6">{weatherCompat.pressure.body}</p>
                   {weatherCompat.pressure.directionNote && (
-                    <div className="border-t border-[#CFE0D5] pt-3">
-                      <h4 className="text-sm font-black">{weatherCompat.pressure.directionTitle}</h4>
-                      <p className="mt-1.5 text-sm leading-7">{weatherCompat.pressure.directionNote}</p>
+                    <div className="mt-3 rounded-[16px] bg-white/80 p-3 ring-1 ring-inset ring-[#D8E8DD]">
+                      <h4 className="flex items-center gap-2 font-bold">
+                        <WeatherIcon triggerKey="pressure_shift" direction={weatherCompat.pressure.direction} className="h-6 w-6 shrink-0" />
+                        {weatherCompat.pressure.directionTitle}
+                      </h4>
+                      <p className="mt-1.5 text-sm leading-6">{weatherCompat.pressure.directionNote}</p>
                     </div>
                   )}
                 </section>
