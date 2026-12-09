@@ -13,7 +13,7 @@ const {buildMimoruProfileContext,buildInsightGenerationInput}=await runner.load(
 const {buildConnectionReference,SYMPTOM_CONNECTIONS,MIMORU_KNOWLEDGE_VERSION}=await runner.load('lib/mimoru/explanationKnowledge.js');
 const {buildForecastReasoningContext}=await runner.load('lib/records/forecastReasoning.js');
 const {buildWeatherGuide}=await runner.load('lib/diagnosis/v2/weatherGuide.js');
-const {goalProjection}=await runner.load('lib/diagnosis/v2/goals.js');
+const {buildConstitutionPlan,buildConstitutionPlanSnapshot}=await runner.load('lib/diagnosis/v2/constitutionPlan.js');
 const ui=await runner.load('app/radar/utils.js');
 const {buildDisplayedCareItems}=await runner.load('lib/radar_v1/careActionItems.js');
 const {buildCareExplanationItems,buildResultCareExplanationInput}=await runner.load('lib/mimoru/careExplanationInput.js');
@@ -42,7 +42,7 @@ function dbRows(rows) {
 const profile={...runner.profiles[2].constitution,symptom_focus:'headache'};
 async function subjects(db,opts={}){return injected('lib/mimoru/subjects.js',{
  supabaseServer:db,dailyCareInputs,DAILY_MOODS,symptomDescriptions,loadDailyCheckIn:async()=>opts.checkIn||null,loadRecordsProfile:async()=>opts.profile||profile,loadRecentCompletedCare:async()=>opts.completed||[],
- buildMimoruProfileContext,buildForecastReasoningContext,buildWeatherGuide,goalProjection,scoreDiagnosis,validateDiagnosisAnswers,
+ buildMimoruProfileContext,buildForecastReasoningContext,buildWeatherGuide,buildConstitutionPlan,scoreDiagnosis,validateDiagnosisAnswers,
  loadResultProfileState:async()=>({is_current:opts.current!==false}),hasValidGuestToken:async()=>opts.guestTokenValid===true,SYMPTOM_LABELS,...ui,buildDisplayedCareItems,buildCareExplanationItems,buildResultCareExplanationInput,buildCareExplanationTargets,buildResultCareExample,addDaysYmd,jstDateString:()=>today,
 },['constitutionInput','normalizeInsightProfile','loadProfileConstitutionInput','loadResultSubject','loadForecastSubject']);}
 const baseFns=await subjects(dbRows({}));
@@ -306,10 +306,10 @@ test('member forecast permission is stored separately in scope and cannot author
 
 test('check submission persists the explicit result request and the owned result reads it back', async () => {
   const { completeConstitutionCheck } = await runner.load('lib/completeConstitutionCheck.js');
-  const answers = { recent_symptoms: ["headache_pulsing", "sleep_onset"] };
+  const answers = { fatigue_easy: "often", recovery_lag: "often", recent_symptoms: ["headache_pulsing", "sleep_onset"] };
   for (const question of getQuestions(answers)) {
     if (question.type === "symptom_groups") continue;
-    answers[question.key] = question.type === 'multi' ? [question.options[0].value] : question.options[0].value;
+    answers[question.key] ??= question.type === 'multi' ? [question.options[0].value] : question.options[0].value;
   }
   for (const question of getQuestions(answers)) {
     answers[question.key] ??= question.type === 'multi' ? [question.options[0].value] : question.options[0].value;
@@ -319,7 +319,7 @@ test('check submission persists the explicit result request and the owned result
     const { POST } = await injected('app/api/diagnosis/v2/submit/route.js', {
       NextResponse: { json: body => ({ ok: true, json: async () => body }) },
       requireUser: async () => ({ user: null }), enforcePublicApiRateLimit: async () => null,
-      validateDiagnosisAnswers, scoreDiagnosis, createGuestToken: () => 'test-cookie',
+      validateDiagnosisAnswers, scoreDiagnosis, buildConstitutionPlanSnapshot, createGuestToken: () => 'test-cookie',
       hashGuestToken: () => 'test-hash', getGuestTokenExpiry: () => new Date(), setGuestTokenCookie() {},
       supabaseServer: { rpc: async () => ({}), from: table => ({
         insert: rows => {
@@ -332,6 +332,7 @@ test('check submission persists the explicit result request and the owned result
     const id = await completeConstitutionCheck({ answers, requestResultExplanation: requested }, (_, options) =>
       POST({ headers: new Headers(options.headers), json: async () => JSON.parse(options.body) }));
     assert.equal(id, E);
+    assert.ok(saved.computed.constitution_plan_snapshot.target_scores.qi_deficiency < saved.computed.material_scores.qi_deficiency);
     const db = dbRows({ diagnosis_events: [saved] });
     const guest = await subjects(db, { guestTokenValid: true });
     assert.equal((await guest.loadResultSubject({ req: {}, user: null, eventId: id })).resultExplanationRequested, requested);
@@ -396,13 +397,17 @@ test('36 result/forecast base inputs share the same saved-check date and exact i
   }
   const validated=validateDiagnosisAnswers(answers);assert.equal(validated.ok,true);
   const computed=scoreDiagnosis(validated.answers);
-  const current={...computed,latest_event_id:E};
-  const db=dbRows({diagnosis_events:[{id:E,user_id:U,answers,created_at:'2026-10-12T15:30:00Z'}]});
+  const latestId = '00000000-0000-4000-8000-000000000116';
+  const current={...computed,latest_event_id:latestId};
+  const db=dbRows({constitution_events:[{id:latestId,user_id:U,source_event_id:E}],
+    diagnosis_events:[{id:E,user_id:U,answers,created_at:'2026-10-12T15:30:00Z'}]});
   const f=await subjects(db,{profile:current});
   const result=await f.loadResultSubject({req:{},user,eventId:E});
   const shared=await f.loadProfileConstitutionInput(U,current);
   assert.deepEqual(shared,result.base,`${data.name}/${symptom_focus}`);
-  const expected=buildResultCareExample({answers:validated.answers,computed,symptomKey:symptom_focus,createdAt:'2026-10-12T15:30:00Z'});
+  const plan = buildConstitutionPlan(validated.answers, computed);
+  const expected=buildResultCareExample({answers:validated.answers,computed,plan,symptomKey:symptom_focus,createdAt:'2026-10-12T15:30:00Z'});
+  assert.deepEqual(shared.constitution.care_preferences, []);
   assert.equal(shared.care_example.item_key,expected.id);
   assert.equal(shared.care_example.action,expected.action);
   assert.equal(shared.care_example.selection_evidence.target_date,'2026-10-13');

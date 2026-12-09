@@ -5,6 +5,8 @@ import CareExplanationDetails from "../mimoru/CareExplanationDetails";
 export default function ResultCareExample({ example, explanation = null }) {
   if (!example) return null;
   const copy = explanation?.item_key === example.id ? explanation : null;
+  const evidence = example.selection_basis?.constitution_evidence;
+  const reason = copy?.reason || (evidence ? example.short_reason : example.public_reason);
   return h("section", { "aria-label": "あなたに合うほぐすケアの例", className: "rounded-[24px] bg-[#F6EFF8] p-4 ring-1 ring-[#E2D6E7]" },
     h("div", { className: "flex items-center gap-2.5" },
       h("div", { "aria-hidden": true, className: "grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-white/85 text-[#7B6588]" },
@@ -25,8 +27,11 @@ export default function ResultCareExample({ example, explanation = null }) {
       loading: "lazy",
     }),
     h("p", { className: "mt-2 text-[12px] font-medium leading-5 text-slate-500" }, example.guidance),
-    (copy?.reason || example.public_reason) ? h("p", { className: "mt-3 text-[13px] font-bold leading-6 text-[#7B6588]", "data-mimoru-care-reason": true }, copy?.reason || example.public_reason) : null,
+    reason ? h("p", { className: "mt-3 text-[13px] font-bold leading-6 text-[#7B6588]", "data-mimoru-care-reason": true }, reason) : null,
     h("p", { className: "mt-2 text-sm text-slate-700" }, example.check_prompt),
+    !copy && evidence?.length ? h("details", { className: "mt-2 text-sm text-[#624F70]" },
+      h("summary", { className: "cursor-pointer font-bold" }, "東洋医学での考え方"),
+      ...[...new Set(evidence.map(item => item.mechanism))].map(text => h("p", { key: text, className: "mt-2 leading-6" }, text))) : null,
     h(CareExplanationDetails, { explanation: copy, title: "選んだ理由と取り入れ方" }),
   );
 }

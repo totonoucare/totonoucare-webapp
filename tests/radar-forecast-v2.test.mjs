@@ -848,7 +848,7 @@ test("forecast and constitution copy reflect the V2 hierarchy while keeping meta
   assert.doesNotMatch(lifestyleRulesSource, /胃腸を止めっぱなし/);
 });
 
-test("constitution care tab states the seven care goals in plain current language", () => {
+test("the result shows the automatic constitution plan and shared care definitions stay readable", () => {
   const preferences = constitutionCare.buildBaseCarePreferences({
     answers: { env_vectors: ["humidity_up"], symptom_focus: "digestion" },
     computed: {
@@ -863,7 +863,8 @@ test("constitution care tab states the seven care goals in plain current languag
   assert.equal(preferences.summary, "重だるさをためず、疲れを増やさない整え方が合いやすいです。");
   assert.equal(constitutionCare.getCarePolicyDefinition("meguraseru").guide, "気・血の滞りを整え、巡りを促す");
   assert.equal(constitutionCare.getCarePolicyDefinition("sasaeru").guide, "体を働かせる力を補う");
-  assert.match(resultPageSource, /<ConstitutionGoals/);
+  assert.match(resultPageSource, /<ConstitutionPlan plan=\{plan\}/);
+  assert.doesNotMatch(resultPageSource, /<ConstitutionGoals|<ResultCarePolicyCard/);
   assert.match(resultPageSource, /<ResultCareExample example=\{careExample\}/);
   assert.match(resultPageSource, /食材・飲み物・ツボ・過ごし方/);
   assert.doesNotMatch(resultPageSource, /パーソナルケアショップでのアイテム選び/);

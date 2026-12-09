@@ -36,12 +36,10 @@ import {
   IconCloud,
 } from "@/components/illust/icons/app";
 import { WeatherIcon } from "@/components/illust/icons/weather";
-import { buildBaseCarePreferences } from "@/lib/diagnosis/v2/carePreferences";
-import { buildResultCareExample, buildResultGoalFood } from "@/lib/diagnosis/v2/resultCareExample";
-import { goalProjection } from "@/lib/diagnosis/v2/goals";
-import ConstitutionGoals from "@/components/diagnosis/ConstitutionGoals";
+import { buildConstitutionPlan, planTargetScores } from "@/lib/diagnosis/v2/constitutionPlan";
+import { buildResultCareExample, buildResultPlanFood } from "@/lib/diagnosis/v2/resultCareExample";
+import ConstitutionPlan, { ConstitutionReview } from "@/components/diagnosis/ConstitutionPlan";
 import ResultCareExample from "@/components/diagnosis/ResultCareExample";
-import ResultCarePolicyCard from "@/components/diagnosis/ResultCarePolicyCard";
 import ConstitutionMaterialChart from "@/components/diagnosis/ConstitutionMaterialChart";
 import ConstitutionTypeOverview from "@/components/diagnosis/ConstitutionTypeOverview";
 import { observeResultSaveCtaScroll, resultCtaDismissed, dismissResultCta, shouldShowResultIntroCta } from "@/lib/resultSaveCta";
@@ -444,25 +442,21 @@ function ResultPage({ params }) {
   const weatherSigns = answers?.recent_symptoms?.includes("none") ? []
     : buildLikelySigns({ symptomKey, subCodes: computed?.sub_labels || [] });
 
-  const carePreferences = useMemo(() => {
-    return buildBaseCarePreferences({ answers, computed, symptomKey });
-  }, [answers, computed, symptomKey]);
-
-  const goal = useMemo(() => goalProjection(answers, event?.goal), [answers, event?.goal]);
-  const goalFood = useMemo(() => tab === "care"
-    ? buildResultGoalFood({ goal, computed, symptomKey, createdAt: event?.created_at })
-    : null, [tab, goal, computed, symptomKey, event?.created_at]);
+  const plan = useMemo(() => buildConstitutionPlan(answers, computed), [answers, computed]);
+  const targetScores = planTargetScores(computed.constitution_plan_snapshot, computed.model_revision) || plan.targetScores;
+  const planFood = useMemo(() => tab === "care"
+    ? buildResultPlanFood({ plan, answers, computed, symptomKey, createdAt: event?.created_at })
+    : null, [tab, plan, answers, computed, symptomKey, event?.created_at]);
   const careExample = useMemo(() => buildResultCareExample({
     answers,
     computed,
     symptomKey,
     createdAt: event?.created_at,
-    carePreferences,
-    goal,
-  }), [answers, computed, symptomKey, event?.created_at, carePreferences, goal]);
+    plan,
+  }), [answers, computed, symptomKey, event?.created_at, plan]);
 
   const resultInsight = useMimoruInsight({ kind: "result", result_id: id, symptom_focus: symptomKey,
-    revision: JSON.stringify([computed?.core_code, computed?.axes, computed?.sub_labels, event?.goal]) },
+    revision: JSON.stringify([computed?.core_code, computed?.axes, computed?.material_scores, careExample?.id]) },
     Boolean(event?.id && !loadingEvent && !event?.retake_required));
   const insightQuestionContext = { label: recentSymptoms ? "回答と体質の見立て" : symptomLabel + "と体質の見立て", request: { kind: "result", result_id: id, symptom_focus: symptomKey } };
 
@@ -777,7 +771,9 @@ function ResultPage({ params }) {
                       <IconMemo className="h-5 w-5 text-amber-600" />
                       <h3 className="text-[16px] font-black text-slate-900">気・血・水の6つの傾向</h3>
                     </div>
-                    <ConstitutionMaterialChart scores={computed.material_scores} highlighted={subLabels.map(item => item.code)} />
+                    <ConstitutionMaterialChart scores={computed.material_scores} highlighted={subLabels.map(item => item.code)}
+                      comparison={event?.previous_check ? { label: "前回", scores: event.previous_check.scores } : null} />
+                    <ConstitutionReview previous={event?.previous_check} scores={computed.material_scores} />
                     {subLabels?.length ? (
                       <div className="space-y-3">
                         <h4 className="font-black text-slate-900">特に目立つ傾向</h4>
@@ -1035,26 +1031,13 @@ function ResultPage({ params }) {
           {tab === "care" ? (
             <>
               <Card>
-                <CardHeader icon={<IconCompass />} title="整え方" sub="次の体質チェックまでに、どう過ごしたいか" />
+                <CardHeader icon={<IconCompass />} title="整え方" sub="体質チェックから、あなたに合う習慣とケアを提案" />
                 <div className="space-y-6 px-5 pb-8 pt-6 sm:px-6">
                   <InsightPanel insight={resultInsight} part="care" statusOnly />
-                  <ConstitutionGoals key={id} resultId={id} answers={answers} computed={computed}
-                    createdAt={event?.created_at} token={session?.access_token} savedGoal={event?.goal}
-                    goal={goal} food={goalFood} previous={event?.previous_goal}
-                    onSaved={value => setEvent(current => ({ ...current, goal: value }))}>
+                  <ConstitutionPlan plan={plan} scores={computed.material_scores} targetScores={targetScores}
+                    createdAt={event?.created_at} food={planFood}>
                     <ResultCareExample example={careExample} explanation={resultInsight.data?.care_example} />
-                    {carePreferences.items.length > 0 && (
-                      <details className="rounded-[20px] bg-[#F5F9F6] p-4" data-mimoru-care-connections>
-                        <summary className="cursor-pointer text-sm font-bold text-[#31594D]">体質全体のケア方針</summary>
-                        <div className="mt-3 grid gap-3">
-                          {carePreferences.items.map(item => (
-                            <ResultCarePolicyCard key={item.key} item={item}
-                              explanation={resultInsight.data?.care_connections?.find(row => row.key === item.key)?.explanation} />
-                          ))}
-                        </div>
-                      </details>
-                    )}
-                  </ConstitutionGoals>
+                  </ConstitutionPlan>
 
                   <SavePromptCard
                     isLoggedIn={isLoggedIn}

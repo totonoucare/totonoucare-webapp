@@ -1,4 +1,4 @@
-import { goalOptions } from "@/lib/diagnosis/v2/goals";
+import { goalOptions, goalProjection } from "@/lib/diagnosis/v2/goals";
 // app/api/diagnosis/v2/events/[id]/route.js
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabaseServer";
@@ -6,6 +6,7 @@ import { scoreDiagnosis } from "@/lib/diagnosis/v2/scoring";
 import { validateDiagnosisAnswers } from "@/lib/diagnosis/v2/validateAnswers";
 import { hasValidGuestToken } from "@/lib/diagnosisGuestAccess";
 import { loadResultProfileState } from "@/lib/diagnosis/v2/profileState";
+import { buildConstitutionReview, planTargetScores } from "@/lib/diagnosis/v2/constitutionPlan";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -121,6 +122,9 @@ export async function GET(req, { params }) {
       scoringAnswers.body_line_secondary = answers.body_line_secondary;
     }
     const computed = scoreDiagnosis(scoringAnswers); // always recompute from current v2 answers
+    if (data.computed?.constitution_plan_snapshot) {
+      computed.constitution_plan_snapshot = data.computed.constitution_plan_snapshot;
+    }
     const diagnosisSymptomFocus = computed.symptom_focus || data.symptom_focus || "fatigue";
     const profileState = await loadResultProfileState(supabaseServer, authedUser?.id, id);
     // Archived rechecks describe their own answers until explicitly adopted.
@@ -129,17 +133,31 @@ export async function GET(req, { params }) {
       ? await getActiveSymptomForUser(data.user_id) || diagnosisSymptomFocus
       : diagnosisSymptomFocus;
 
+    let previousCheck = null;
     let previousGoal = null;
-    if (data.user_id) {
+    if (authedUser?.id) {
       const { data: previous, error: historyError } = await supabaseServer.from("diagnosis_events")
-        .select("answers,care_goal").eq("user_id", data.user_id).lt("created_at", data.created_at)
-        .not("care_goal", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
-      if (historyError) throw historyError;
+        .select("answers,computed,care_goal,created_at").eq("user_id", authedUser.id)
+        .lt("created_at", data.created_at).order("created_at", { ascending: false })
+        .order("id", { ascending: false }).limit(1).maybeSingle();
+      if (historyError) console.warn("Previous constitution check unavailable", { code: historyError.code });
       const valid = previous && validateDiagnosisAnswers(previous.answers);
-      if (valid?.ok) previousGoal = { goal: previous.care_goal, answers: valid.answers, scores: scoreDiagnosis(valid.answers).material_scores };
+      if (valid?.ok) {
+        const scores = scoreDiagnosis(valid.answers).material_scores;
+        const snapshot = previous.computed?.constitution_plan_snapshot;
+        const legacyGoal = !snapshot && goalProjection(valid.answers, previous.care_goal);
+        previousCheck = {
+          created_at: previous.created_at,
+          scores,
+          target_scores: planTargetScores(snapshot, computed.model_revision) ||
+            (legacyGoal ? { [legacyGoal.material]: legacyGoal.target } : null),
+          review: buildConstitutionReview(valid.answers, scoringAnswers, computed),
+        };
+        if (previous.care_goal) previousGoal = { goal: previous.care_goal, answers: valid.answers, scores };
+      }
     }
     const safe = {
-      goal: data.care_goal || null, previous_goal: previousGoal,
+      goal: data.care_goal || null, previous_goal: previousGoal, previous_check: previousCheck,
       ...profileState,
       id: data.id,
       created_at: data.created_at,
