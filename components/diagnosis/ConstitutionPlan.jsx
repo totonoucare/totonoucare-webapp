@@ -22,7 +22,6 @@ function displayScore(score) {
 export function ConstitutionReview({ previous, scores }) {
   if (!previous?.scores) return null;
   const date = new Date(previous.created_at);
-  const hasTarget = Boolean(previous.target_scores);
   return (
     <section className="mb-6 rounded-[22px] border border-[#DCEAE1] bg-[#F4F9F6] px-4 py-3.5" aria-labelledby="constitution-review-title">
       <div className="flex items-center gap-2.5">
@@ -34,13 +33,12 @@ export function ConstitutionReview({ previous, scores }) {
       </div>
       <p className="mt-2.5 text-sm leading-6 text-[#254D41]">{previous.review}</p>
       <details className="mt-3 border-t border-[#DFEBE3] pt-2">
-        <summary className="cursor-pointer py-1 text-xs font-bold text-[#315C4F]">{hasTarget ? "前回の目安と点数を見る" : "前回と今回の点数を見る"}</summary>
+        <summary className="cursor-pointer py-1 text-xs font-bold text-[#315C4F]">前回と今回の点数を見る</summary>
         <table className="mt-2 w-full table-auto text-xs text-[#31554A]">
           <thead>
             <tr className="text-right">
               <th scope="col" className="sr-only">傾向</th>
               <th scope="col" className="px-1 py-1.5">前回</th>
-              {hasTarget && <th scope="col" className="px-1 py-1.5">目安</th>}
               <th scope="col" className="px-1 py-1.5">今回</th>
             </tr>
           </thead>
@@ -49,7 +47,6 @@ export function ConstitutionReview({ previous, scores }) {
               <tr key={key} className="border-t border-[#E1EBE4] text-right tabular-nums">
                 <th scope="row" className="py-1.5 text-left font-medium">{label}</th>
                 <td className="px-1 py-1.5">{displayScore(previous.scores[key])}</td>
-                {hasTarget && <td className="px-1 py-1.5">{displayScore(previous.target_scores[key])}</td>}
                 <td className="px-1 py-1.5 font-bold">{displayScore(scores?.[key])}</td>
               </tr>
             ))}
@@ -92,16 +89,9 @@ export default function ConstitutionPlan({ plan, scores, targetScores, createdAt
         </section>
       )}
 
-      <section aria-labelledby="constitution-habit-title">
-        <h3 id="constitution-habit-title" className="text-lg font-black text-slate-900">あなたの体質に合う整え方</h3>
+      <section aria-labelledby="constitution-approach-title">
+        <h3 id="constitution-approach-title" className="text-lg font-black text-slate-900">あなたの体質に合う整え方</h3>
         <p className="mt-2 text-sm leading-6 text-slate-700">{plan.reason}</p>
-        {plan.habit && (
-          <div className="mt-3 rounded-[20px] border border-[#E0E9E3] bg-[#F9FBF9] p-4">
-            <p className="text-xs font-bold text-[#426758]">続けてみる習慣</p>
-            <h4 className="mt-1 text-base font-black leading-6 text-slate-900">{plan.habit.title}</h4>
-            <p className="mt-2 text-sm leading-6 text-slate-700">{plan.habit.practice}</p>
-          </div>
-        )}
       </section>
 
       <div className="space-y-4" data-mimoru-care-connections>

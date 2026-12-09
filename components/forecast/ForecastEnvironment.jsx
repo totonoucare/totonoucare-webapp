@@ -1,4 +1,4 @@
-import { IconAttention } from "@/components/illust/icons/app";
+import { IconAttention, IconChevron } from "@/components/illust/icons/app";
 import { WeatherIcon } from "@/components/illust/icons/weather";
 
 function formatRange(min, max) {
@@ -49,22 +49,28 @@ function EnvironmentCard({ caution }) {
 
 export default function ForecastEnvironment({ presentation, className = "" }) {
   const { featured, additional } = presentation;
-  if (!featured.length && !additional.length) return null;
+  const cautions = [...featured, ...additional];
+  const lead = cautions[0];
+  if (!lead) return null;
   return (
-    <section aria-labelledby="forecast-environment-title" className={`space-y-3 ${className}`}>
-      <div>
-        <h3 id="forecast-environment-title" className="text-base font-black text-slate-900">気温と空気の湿り具合</h3>
-        <p className="mt-1 text-xs leading-5 text-slate-600">屋外の気温と露点から、暑さや冷え、湿気や乾燥への備えを見ます。</p>
-      </div>
-      {featured.map(caution => <EnvironmentCard key={caution.key} caution={caution} />)}
-      {additional.length > 0 && (
-        <details className="rounded-[18px] bg-white px-3 py-2.5 text-sm ring-1 ring-[#DEEAE2]">
-          <summary className="cursor-pointer font-bold text-[#31594D]">{featured.length ? "ほかの天気の影響" : "詳しい時間帯と過ごし方"}<span className="ml-2 text-xs font-normal">{additional.map(entry => entry.name || entry.label).join("・")}</span></summary>
-          <div className="mt-3 space-y-3">
-            {additional.map(caution => <EnvironmentCard key={caution.key} caution={caution} />)}
-          </div>
-        </details>
-      )}
+    <section aria-labelledby="forecast-environment-title" className={className}>
+      <details className="group rounded-[18px] bg-white ring-1 ring-[#DEEAE2]">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-[18px] px-4 py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#428D78] [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0">
+            <span id="forecast-environment-title" className="block text-sm font-black text-slate-900">気温と空気の湿り具合</span>
+            <span className={`mt-1 flex flex-wrap items-center gap-1.5 text-xs font-bold ${lead.urgent ? "text-[#875025]" : "text-[#31594D]"}`}>
+              {lead.urgent ? <IconAttention className="h-4 w-4 shrink-0" />
+                : lead.factors?.map(factor => <WeatherIcon key={factor} triggerKey={factor} className="h-4 w-4 shrink-0" />)}
+              {lead.name || lead.label}
+            </span>
+          </span>
+          <IconChevron aria-hidden="true" className="h-4 w-4 shrink-0 text-[#31594D] group-open:rotate-90" />
+        </summary>
+        <div className="space-y-3 border-t border-[#E3EDE6] p-4">
+          <p className="text-xs leading-5 text-slate-600">屋外の気温と露点から、暑さや冷え、湿気や乾燥への備えを見ます。</p>
+          {cautions.map(caution => <EnvironmentCard key={caution.key} caution={caution} />)}
+        </div>
+      </details>
     </section>
   );
 }

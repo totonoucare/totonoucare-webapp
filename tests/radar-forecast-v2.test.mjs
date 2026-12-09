@@ -766,12 +766,12 @@ test("weather presentation retains phenomena internally and distinguishes calm f
   assert.match(weatherInfluencesSource, /flex-wrap/);
 });
 
-test("the forecast displays key environment advice and keeps less urgent details expandable", () => {
+test("the forecast displays the leading environment factor with the advice inside a disclosure", () => {
   const pressurePosition = radarPageSource.indexOf("<ForecastPressureDetails forecast=");
   const cautionPosition = radarPageSource.indexOf("<ForecastEnvironment presentation={environmentPresentation}");
   assert.ok(pressurePosition >= 0 && cautionPosition > pressurePosition);
-  assert.match(forecastEnvironmentSource, /featured\.map/);
-  assert.match(forecastEnvironmentSource, /<details[\s\S]*?additional\.map/);
+  assert.match(forecastEnvironmentSource, /<summary[\s\S]*?lead\.name \|\| lead\.label[\s\S]*?<\/summary>/);
+  assert.match(forecastEnvironmentSource, /<details className="group[\s\S]*?cautions\.map/);
 });
 
 test("weather peak language never treats the peak as symptom onset", () => {

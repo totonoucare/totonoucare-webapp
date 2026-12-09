@@ -1618,7 +1618,7 @@ export default function RadarPage() {
                         animationKey={`${bundle?.target_date || ""}-${currentForecastScore}-${forecast.signal}-${triggerKey}-${coreCode || "guide"}`}
                         coreCode={coreCode}
                       />}
-                  <ForecastPressureDetails forecast={forecast} constitution={riskContext?.constitution_context} coarse={displayDateMode === "future"} />
+                  <ForecastPressureDetails forecast={forecast} coarse={displayDateMode === "future"} />
                 </div>
               </div>
             </div>
