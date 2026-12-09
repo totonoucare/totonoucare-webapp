@@ -953,6 +953,7 @@ function ResultPage({ params }) {
               
               {/* ★ 相性タブ：SoftPanelの入れ子を廃止し、フラットな構成へ */}
               <div className="px-5 sm:px-6 pb-8 pt-6 space-y-8">
+                <p className="text-sm leading-6 text-slate-700">未病レーダーでは、天気の影響をみる主な手がかりに気圧の変化を使います。気圧の変わり方とあなたの体質を合わせて、体の崩れやすさを見立てます。</p>
                 <InsightPanel insight={resultInsight} part="weather" statusOnly />
                 <section className="rounded-[24px] bg-[#EAF5EF] p-4 text-[#24473B]" aria-labelledby="pressure-compat-title" data-mimoru-weather-connections>
                   <h3 id="pressure-compat-title" className="flex items-center gap-2.5 text-base font-black">
@@ -1031,7 +1032,7 @@ function ResultPage({ params }) {
           {tab === "care" ? (
             <>
               <Card>
-                <CardHeader icon={<IconCompass />} title="整え方" sub="体質チェックから、あなたに合う習慣とケアを提案" />
+                <CardHeader icon={<IconCompass />} title="整え方" sub="次に目指すバランスと、体質に合うケア" />
                 <div className="space-y-6 px-5 pb-8 pt-6 sm:px-6">
                   <InsightPanel insight={resultInsight} part="care" statusOnly />
                   <ConstitutionPlan plan={plan} scores={computed.material_scores} targetScores={targetScores}
