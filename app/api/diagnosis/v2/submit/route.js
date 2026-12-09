@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabaseServer";
 import { scoreDiagnosis } from "@/lib/diagnosis/v2/scoring";
+import { buildConstitutionPlanSnapshot } from "@/lib/diagnosis/v2/constitutionPlan";
 import {
   createGuestToken,
   getGuestTokenExpiry,
@@ -43,6 +44,8 @@ export async function POST(req) {
     const answers = validation.answers;
 
     const computed = scoreDiagnosis(answers);
+    const planSnapshot = buildConstitutionPlanSnapshot(answers, computed);
+    if (planSnapshot) computed.constitution_plan_snapshot = planSnapshot;
 
     const { data, error } = await supabaseServer
       .from("diagnosis_events")

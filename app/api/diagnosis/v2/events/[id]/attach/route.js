@@ -136,6 +136,9 @@ export async function POST(req, { params }) {
 
     // One transaction shares the diagnosis lock with body-line saves.
     const profilePayload = buildConstitutionProfilePayload(user.id, answers);
+    if (ev.computed?.constitution_plan_snapshot) {
+      profilePayload.computed.constitution_plan_snapshot = ev.computed.constitution_plan_snapshot;
+    }
     const { data: saved, error: attachError } = await supabaseServer.rpc(
       "save_diagnosis_v779107",
       {
