@@ -21,7 +21,9 @@ function GoalScoreRow({ label, score, tone }) {
 }
 
 function GoalScoreCard({ goal, currentScore }) {
-  const change = Math.round((goal.target - currentScore) * 10) / 10;
+  const current = Math.round(currentScore);
+  const target = Math.round(goal.target);
+  const reduction = current - target;
   return (
     <section className="rounded-[24px] border border-[#CFDFD3] bg-[#F3F8F3] p-4 text-[#24473B]" aria-labelledby="goal-material-title">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -34,17 +36,16 @@ function GoalScoreCard({ goal, currentScore }) {
             <h4 id="goal-material-title" className="text-[17px] font-black leading-tight">{MATERIAL_SCORE_LABELS[goal.material]}</h4>
           </div>
         </div>
-        {change < 0 && (
+        {reduction > 0 && (
           <span className="rounded-full bg-[#D9EEE3] px-2.5 py-1.5 text-xs font-bold tabular-nums text-[#245A4B]">
-            {Math.abs(change)}点下げる目安
+            {reduction}点下げる目安
           </span>
         )}
       </div>
       <dl className="mt-4 space-y-2.5 rounded-[16px] bg-white/90 px-3 py-3 ring-1 ring-[#DFEBE2]">
-        <GoalScoreRow label="今回" score={currentScore} tone="current" />
-        <GoalScoreRow label="次の目安" score={goal.target} tone="target" />
+        <GoalScoreRow label="今回" score={current} tone="current" />
+        <GoalScoreRow label="次の目安" score={target} tone="target" />
       </dl>
-      <p className="mt-3 text-xs leading-5 text-[#526C5F]">次のチェックで「{goal.currentLabel}」から「{goal.nextLabel}」に変わった場合の換算値です。</p>
     </section>
   );
 }
@@ -80,7 +81,8 @@ export default function ConstitutionGoals({
   return <section className="space-y-4">
     <h3 className="text-lg font-black">次のチェックまでの目標</h3>
     {previousGoal && <p className="rounded-xl bg-[#EFF7F2] p-3 text-sm">前回の目標「{previousGoal.label}」<br />
-      {MATERIAL_SCORE_LABELS[previousGoal.material]}　前回 {previous.scores[previousGoal.material]} ／ 目安 {previousGoal.target} ／ 今回 {computed.material_scores[previousGoal.material]}</p>}
+      {MATERIAL_SCORE_LABELS[previousGoal.material]}　前回 {Math.round(previous.scores[previousGoal.material])}
+      {" ／ 目安 "}{Math.round(previousGoal.target)}{" ／ 今回 "}{Math.round(computed.material_scores[previousGoal.material])}</p>}
     {options.length > 0 && <label className="block text-sm font-bold">どう過ごせるようになりたい？
       <select className="mt-2 w-full rounded-xl border bg-white p-3" disabled={saving} value={savedGoal || ""} onChange={e => save(e.target.value)}>
         <option value="">目標を選ぶ</option>{options.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}

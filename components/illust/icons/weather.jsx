@@ -343,8 +343,9 @@ export function resolveWeatherIconKey(triggerKey, direction = null) {
   const physicalDirection = String(direction || "").trim();
 
   if (key === "pressure_shift") {
-    if (physicalDirection === "mixed") return "pressure_mixed";
-    return physicalDirection === "up" ? "pressure_up" : "pressure_down";
+    if (physicalDirection === "up") return "pressure_up";
+    if (physicalDirection === "down") return "pressure_down";
+    return "pressure_mixed";
   }
   if (key === "pressure_down" || key === "pressure_up") {
     return physicalDirection === "mixed" ? "pressure_mixed" : key;
