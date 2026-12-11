@@ -5,7 +5,7 @@ import { personalizeForecastV2, personalizePublicForecastV2 } from "../lib/radar
 import { normalizeMetnoForTargetDate, hasPressureInterval } from "../lib/radar_v1/metnoNormalize.js";
 import { forecastDisplayPoints } from "../lib/radar_v1/forecastPresentation.js";
 import { buildPressureForecastPresentation } from "../lib/radar_v1/pressureForecastPresentation.js";
-import { buildEnvironmentPresentation } from "../lib/radar_v1/environmentPresentation.js";
+import { buildEnvironmentPresentation, buildWeatherAdvice } from "../lib/radar_v1/environmentPresentation.js";
 import { buildWeatherGuide, forecastPressureReason } from "../lib/diagnosis/v2/weatherGuide.js";
 import { goalProjection } from "../lib/diagnosis/v2/goals.js";
 
@@ -120,7 +120,41 @@ test("環境案内は時間帯・気温・露点の組み合わせを使い、�
     core_code: "brake_batt_small", axes: { cold_score: .8 },
   });
   assert.equal(view.featured[0].key, "cold_dry");
-  assert.match(view.featured[0].personalAdvice, /冷え/);
+  assert.equal(view.featured[0].sensitivity, "cold");
+});
+
+test("気圧の注意がある日は、環境の注意がなくても方向・時間と体力に応じて案内する", () => {
+  const pressure = buildPressureForecastPresentation({
+    signal: 1, pressure_direction: "up", peak_start: "15:00", peak_end: "21:00",
+  });
+  assert.match(buildWeatherAdvice({ pressure, coreCode: "brake_batt_small" }), /上がる15〜21時.*座って/);
+  assert.match(buildWeatherAdvice({ pressure, coreCode: "accel_batt_large" }), /上がる15〜21時.*別の時間/);
+});
+
+test("朝の寒さと気圧低下は一つの案内にまとめ、安定の日は気圧の注意を出さない", () => {
+  const coldMorning = environmentWeather(hour => ({
+    temp_c: hour >= 6 && hour <= 9 ? 15 : 22, dew_point_c: 10,
+  }));
+  const { featured: [caution] } = buildEnvironmentPresentation(coldMorning.environmental_cautions);
+  const forecastData = { pressure_direction: "down", peak_start: "10:00", peak_end: "13:00",
+    vendor_meta: { pressure_windows: [{ direction: "down", load: 0.6, peak: { start: "10:00", end: "13:00" } }] } };
+  const attention = buildPressureForecastPresentation({ ...forecastData, signal: 1 });
+  const calm = buildPressureForecastPresentation({ ...forecastData, signal: 0 });
+  const combined = buildWeatherAdvice({ pressure: attention, caution });
+  assert.match(combined, /^朝に出かけるなら.*気圧が下がる10〜13時/);
+  assert.equal(combined.split("。").length - 1, 2);
+  assert.doesNotMatch(buildWeatherAdvice({ pressure: calm, caution }), /気圧|10〜13時/);
+  const unavailable = buildPressureForecastPresentation({ vendor_meta: { pressure_available: false } });
+  assert.equal(buildWeatherAdvice({ pressure: unavailable, caution }), buildWeatherAdvice({ pressure: calm, caution }));
+  assert.match(buildWeatherAdvice({ pressure: unavailable }), /データがまだそろっていない/);
+});
+
+test("酷暑の注意は強い条件として扱い、平常時のミモルの案内を混ぜない", () => {
+  const hot = environmentWeather(() => ({ temp_c: 40, dew_point_c: 10 }));
+  const { featured: [caution] } = buildEnvironmentPresentation(hot.environmental_cautions);
+  assert.equal(caution.urgent, true);
+  assert.match(caution.detail, /40℃以上/);
+  assert.equal(buildWeatherAdvice({ pressure: buildPressureForecastPresentation({ signal: 0 }), caution }), "");
 });
 
 test("欠測間をつながず、遠い日の環境案内は時間幅を粗く表示する", () => {

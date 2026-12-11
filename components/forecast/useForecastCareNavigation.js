@@ -9,6 +9,7 @@ const careElement = () => document.getElementById(CARE_ID);
 function alignCare(behavior = "instant", focus = false) {
   const section = careElement();
   if (!section) return;
+  if (section.tagName === "DETAILS") section.open = true;
   if (focus) section.focus({ preventScroll: true });
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   window.scrollTo({ top: Math.max(0, window.scrollY + section.getBoundingClientRect().top - headerBottom() - 12), behavior: reducedMotion ? "instant" : behavior });
