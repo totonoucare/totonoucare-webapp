@@ -197,26 +197,6 @@ function CareActionButton({ checked, saving, disabled, onClick, compact = false,
   );
 }
 
-function DayAdvice({ forecast, coreCode, environment }) {
-  const hasEnvironment = environment.featured.length > 0 || environment.additional.length > 0;
-  const available = forecast.vendor_meta?.pressure_available !== false;
-  const attention = available && Number(forecast.signal) > 0;
-  const advice = attention
-    ? coreCode?.endsWith("_small")
-      ? "移動や用事が続く日は、予定の間に座って休める時間を確保しておきましょう。"
-      : "気圧の変化が大きい時間に用事がある場合は、その前後の予定に休憩を入れましょう。"
-    : hasEnvironment ? null : available
-      ? "いつものペースを目安に予定を組みましょう。"
-      : "気圧の変化を確認できる予報データが届くと、この日の過ごし方を表示します。";
-  return (
-    <section className="space-y-3">
-      <h2 id="daily-care-heading" className="text-lg font-bold">この日の過ごし方</h2>
-      {advice && <p className="text-sm leading-6 text-slate-700">{advice}</p>}
-      <ForecastEnvironment presentation={environment} />
-    </section>
-  );
-}
-
 function normalizeRadarTargetDate(date) {
   const { today } = getJstTodayTomorrow();
   const offset = (Date.parse(date) - Date.parse(today)) / 86400000;
@@ -1371,7 +1351,7 @@ export default function RadarPage() {
               今日・明日の体調予報を表示します。
             </div>
             <div className="relative z-10 mt-3 text-[14px] font-bold leading-6 text-slate-600">
-              体調予報ページでは、体質チェックの結果と地域の気圧・気温・湿度を組み合わせて、日ごとの安定度と過ごし方をお伝えします。
+              体質と気圧の変化から日ごとの崩れやすさを予報します。気温や空気の湿り具合に合わせた過ごし方も見られます。
             </div>
           </div>
 
@@ -1622,13 +1602,15 @@ export default function RadarPage() {
                 </div>
               </div>
             </div>
-            {selectedIsToday ? (
-              <ForecastEnvironment presentation={environmentPresentation} className="mt-5 px-1.5 pb-1.5" />
-            ) : (
-              <div id="daily-care-section" tabIndex={-1} aria-labelledby="daily-care-heading" className="mt-5 px-1.5 pb-1.5">
-                <DayAdvice forecast={forecast} coreCode={coreCode} environment={environmentPresentation} />
-              </div>
-            )}
+            <ForecastEnvironment
+              key={activeTargetDate}
+              presentation={environmentPresentation}
+              forecast={forecast}
+              coarse={displayDateMode === "future"}
+              coreCode={coreCode}
+              id={selectedIsToday ? undefined : "daily-care-section"}
+              className="mt-5 px-1.5 pb-1.5"
+            />
           </Module>
           {selectedIsToday && <Module
             id="daily-care-section"

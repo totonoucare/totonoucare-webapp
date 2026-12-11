@@ -753,7 +753,7 @@ test("forecast UI presents pressure and temperature in the same forecast panel",
   assert.match(radarPageSource, /<ForecastPressureDetails forecast=\{forecast\}/);
   const overview = radarPageSource.slice(radarPageSource.indexOf("<Module data-forecast-overview"),
     radarPageSource.indexOf("{selectedIsToday && <Module"));
-  assert.match(overview, /<ForecastPressureDetails[\s\S]+<ForecastEnvironment presentation=\{environmentPresentation\}/);
+  assert.match(overview, /<ForecastPressureDetails[\s\S]+<ForecastEnvironment\s+[^>]*presentation=\{environmentPresentation\}/);
   assert.doesNotMatch(radarPageSource, /<WeatherInfluences|<PressureWindows/);
 });
 
@@ -766,12 +766,12 @@ test("weather presentation retains phenomena internally and distinguishes calm f
   assert.match(weatherInfluencesSource, /flex-wrap/);
 });
 
-test("the forecast displays the leading environment factor with the advice inside a disclosure", () => {
+test("the forecast displays the leading weather concern with Mimoru's advice inside a disclosure", () => {
   const pressurePosition = radarPageSource.indexOf("<ForecastPressureDetails forecast=");
-  const cautionPosition = radarPageSource.indexOf("<ForecastEnvironment presentation={environmentPresentation}");
+  const cautionPosition = radarPageSource.indexOf("<ForecastEnvironment");
   assert.ok(pressurePosition >= 0 && cautionPosition > pressurePosition);
-  assert.match(forecastEnvironmentSource, /<summary[\s\S]*?lead\.name \|\| lead\.label[\s\S]*?<\/summary>/);
-  assert.match(forecastEnvironmentSource, /<details className="group[\s\S]*?cautions\.map/);
+  assert.match(forecastEnvironmentSource, /<summary[\s\S]*?badge\.name \|\| badge\.label[\s\S]*?<\/summary>/);
+  assert.match(forecastEnvironmentSource, /<details id=\{id\}[\s\S]*?<GuideBotAvatar[\s\S]*?\{advice\}/);
 });
 
 test("weather peak language never treats the peak as symptom onset", () => {
@@ -836,7 +836,7 @@ test("constitution guide shares V2 affinities and treats pressure as one slot", 
 });
 
 test("forecast and constitution copy reflect the V2 hierarchy while keeping metaphors concrete", () => {
-  assert.match(radarPageSource, /<DayAdvice[\s\S]*?\{selectedIsToday && <Module[\s\S]*?<DailyCareIntro/);
+  assert.match(radarPageSource, /<ForecastEnvironment[\s\S]*?\{selectedIsToday && <Module[\s\S]*?<DailyCareIntro/);
   assert.match(dailyCareIntroSource, /今日のケア/);
   assert.match(resultPageSource, /気圧の変化/);
   assert.doesNotMatch(resultPageSource, /天候の影響がストレートに現れやすくなります/);
@@ -905,6 +905,7 @@ test("temperature wording separates change absolute load and safety caution", ()
   assert.match(radarUtilsSource, /if \(direction === "down"\) return "気温低下"/);
   assert.match(radarUtilsSource, /return "寒暖差"/);
   assert.doesNotMatch(radarUtilsSource, /気温差/);
-  assert.match(forecastEnvironmentSource, /気温と空気の湿り具合/);
-  assert.match(forecastEnvironmentSource, /屋外の気温と露点/);
+  assert.match(forecastEnvironmentSource, /天気に合わせた過ごし方/);
+  assert.match(forecastEnvironmentSource, /外気温 \{temperature\}/);
+  assert.match(forecastEnvironmentSource, /露点 \{dew\}/);
 });
