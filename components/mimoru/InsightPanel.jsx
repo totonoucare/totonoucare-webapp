@@ -12,7 +12,8 @@ export function useMimoruInsight(request, enabled = true) {
   const [attempt, setAttempt] = useState(0);
   const [consentSaving, setConsentSaving] = useState(false);
   const [consentError, setConsentError] = useState("");
-  const forecast = request.kind === "forecast";
+  const weatherAdvice = request.kind === "weather_advice";
+  const forecast = request.kind === "forecast" || weatherAdvice;
   const [state, setState] = useState({ key: "", loading: false, data: null, error: "", code: "" });
   const fetchData = mimoru?.fetchData;
   const userId = mimoru?.userId;
@@ -27,7 +28,7 @@ export function useMimoruInsight(request, enabled = true) {
         const response = await fetchData("/api/mimoru/insights", { method: "POST", body: key, signal: abort.signal });
         if (disposed) return;
         if (response.state === "pending") {
-          if (++count > 90) throw new Error("AI解説を準備しています。しばらくしてからお試しください。");
+          if (++count > (weatherAdvice ? 12 : 90)) throw new Error("AI解説を準備しています。しばらくしてからお試しください。");
           timer = setTimeout(run, 2000);
           return;
         }
@@ -52,7 +53,7 @@ export function useMimoruInsight(request, enabled = true) {
     };
     window.addEventListener("mimoru:consent-changed", refresh);
     return () => { disposed = true; abort.abort(); clearTimeout(timer); window.removeEventListener("mimoru:consent-changed", refresh); };
-  }, [key, enabled, userId, fetchData, cache, attempt]);
+  }, [key, enabled, userId, fetchData, cache, attempt, weatherAdvice]);
   const updateConsent = useCallback(async (accept) => {
     setConsentSaving(true);
     setConsentError("");

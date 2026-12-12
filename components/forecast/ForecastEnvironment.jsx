@@ -1,8 +1,10 @@
+import { useId, useState } from "react";
 import { IconAttention, IconChevron } from "@/components/illust/icons/app";
 import { WeatherIcon } from "@/components/illust/icons/weather";
 import { GuideBotAvatar } from "@/components/illust/home/HeroGuideBot";
 import { buildWeatherAdvice } from "@/lib/radar_v1/environmentPresentation";
 import { buildPressureForecastPresentation } from "@/lib/radar_v1/pressureForecastPresentation";
+import { FORECAST_AI_NOTICE, useMimoruInsight } from "@/components/mimoru/InsightPanel";
 
 function formatRange(min, max) {
   if (!Number.isFinite(min) || !Number.isFinite(max)) return "";
@@ -46,7 +48,10 @@ function EnvironmentCard({ caution }) {
   );
 }
 
-export default function ForecastEnvironment({ presentation, forecast, coarse, coreCode, id, className = "" }) {
+export default function ForecastEnvironment({ presentation, forecast, coarse, coreCode, adviceToken, id, className = "" }) {
+  const [opened, setOpened] = useState(false);
+  const noticeId = useId();
+  const insight = useMimoruInsight({ kind: "weather_advice", weather_advice_token: adviceToken }, opened && Boolean(adviceToken));
   const { featured, additional } = presentation;
   const cautions = [...featured, ...additional];
   const lead = cautions[0];
@@ -55,10 +60,13 @@ export default function ForecastEnvironment({ presentation, forecast, coarse, co
   if (!id && !lead && !pressureAttention) return null;
 
   const badge = lead || (pressureAttention ? { name: "気圧の変化", factors: ["pressure_shift"] } : null);
-  const advice = buildWeatherAdvice({ pressure, caution: lead, coreCode });
+  const advice = insight.data?.advice || buildWeatherAdvice({ pressure, caution: lead, coreCode });
   return (
     <section aria-labelledby="forecast-environment-title" className={className}>
-      <details id={id} tabIndex={id ? -1 : undefined} className="group rounded-[18px] bg-white ring-1 ring-[#DEEAE2]">
+      <details id={id} tabIndex={id ? -1 : undefined} className="group rounded-[18px] bg-white ring-1 ring-[#DEEAE2]"
+        onToggle={event => {
+          if (event.target === event.currentTarget) setOpened(event.currentTarget.open);
+        }}>
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-[18px] px-4 py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#428D78] [&::-webkit-details-marker]:hidden">
           <span className="min-w-0">
             <span id="forecast-environment-title" className="block text-sm font-black text-slate-900">天気に合わせた過ごし方</span>
@@ -76,10 +84,25 @@ export default function ForecastEnvironment({ presentation, forecast, coarse, co
           {featured.filter(caution => caution.urgent).map(caution => <EnvironmentCard key={caution.key} caution={caution} />)}
           {advice && (
             <div className="flex items-start gap-2.5 text-[#24473B]">
-              <GuideBotAvatar className="h-9 w-9 shrink-0" />
+              <GuideBotAvatar mood={insight.loading ? "thinking" : ""} className="h-9 w-9 shrink-0" />
               <div>
                 <p className="mb-0.5 text-xs font-bold">ミモル</p>
-                <p className="text-sm leading-6">{advice}</p>
+                <p className="text-sm leading-6" aria-live="polite">{advice}</p>
+                {insight.code === "ai_consent_required" && (
+                  <div className="mt-2 text-xs leading-5 text-slate-600">
+                    <p id={noticeId}>{FORECAST_AI_NOTICE}</p>
+                    <button type="button" aria-describedby={noticeId} disabled={insight.consentSaving} onClick={insight.acceptConsent}
+                      className="min-h-10 font-bold text-[#2F816E] underline underline-offset-4">ミモルのAIアドバイスを読む</button>
+                  </div>
+                )}
+                {insight.forecastOnly && insight.data && (
+                  <details className="mt-1 text-xs leading-6 text-slate-600">
+                    <summary className="w-fit cursor-pointer">AI解説の設定</summary>
+                    <button type="button" onClick={insight.revokeForecastConsent} disabled={insight.consentSaving}
+                      className="min-h-10 font-bold text-[#2F816E] underline underline-offset-4">予報のAI解説をオフにする</button>
+                  </details>
+                )}
+                {insight.consentError && <p className="mt-1 text-xs text-slate-600" role="status">{insight.consentError}</p>}
               </div>
             </div>
           )}

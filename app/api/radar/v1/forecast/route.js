@@ -26,6 +26,7 @@ import {
   toPublicRadarApiError,
 } from "@/lib/radar_v1/upstreamResilience";
 import { getRecordsAccess } from "@/lib/records/access";
+import { createWeatherAdviceToken } from "@/lib/mimoru/weatherAdviceToken";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -179,6 +180,9 @@ export async function GET(req) {
     const relativeTargetMode = getRelativeTargetMode(targetDate);
 
     const today = nowJstParts().isoDate;
+    const adviceToken = (forecast, coarse = false) => withinForecastHorizon(targetDate, today)
+      ? createWeatherAdviceToken({ owner: `member:${user.id}`, forecast, targetDate, coarse })
+      : null;
     if (targetDate > today && !withinForecastHorizon(targetDate, today)) {
       return jsonUtf8({ ok: false, error: "予報の期間外です。" }, 400);
     }
@@ -196,6 +200,7 @@ export async function GET(req) {
         location: serializeDisplayableRadarLocation(location, "現在地付近"),
         forecast: existing?.forecast || null,
         care_plan: existing?.care_plan || null,
+        weather_advice_token: adviceToken(existing?.forecast),
         debug: { from_cache_only: true },
       });
     }
@@ -242,7 +247,8 @@ export async function GET(req) {
       ]);
       const forecast = await buildOutlook({ targetDate, location, profile, checkInFeedback });
       return jsonUtf8({ ok: true, target_date: targetDate, target_mode: "future",
-        location: serializeDisplayableRadarLocation(location, "現在地付近"), forecast, care_plan: null });
+        location: serializeDisplayableRadarLocation(location, "現在地付近"), forecast, care_plan: null,
+        weather_advice_token: adviceToken(forecast, true) });
     }
     const bundle = await ensureForecastBundle({
       userId: user.id,
@@ -261,6 +267,7 @@ export async function GET(req) {
       location: serializeDisplayableRadarLocation(location, "現在地付近"),
       forecast: bundle.forecast,
       care_plan: bundle.care_plan,
+      weather_advice_token: adviceToken(bundle.forecast),
       debug: bundle.debug,
     });
   } catch (error) {
