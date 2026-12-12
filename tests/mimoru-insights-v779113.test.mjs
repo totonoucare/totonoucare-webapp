@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import {randomUUID} from 'node:crypto';
+import {createHmac, randomUUID, timingSafeEqual} from 'node:crypto';
 import {createScenarioRunner, scenarios} from './helpers/forecast-scenarios.mjs';
 const source = f => fs.readFile(new URL('../'+f,import.meta.url),'utf8');
 const model=await import('data:text/javascript;base64,'+Buffer.from(await source('lib/mimoru/insightModel.js')).toString('base64'));
@@ -13,6 +13,9 @@ const {buildMimoruProfileContext,buildInsightGenerationInput}=await runner.load(
 const {buildConnectionReference,SYMPTOM_CONNECTIONS,MIMORU_KNOWLEDGE_VERSION}=await runner.load('lib/mimoru/explanationKnowledge.js');
 const {buildForecastReasoningContext}=await runner.load('lib/records/forecastReasoning.js');
 const {buildWeatherGuide}=await runner.load('lib/diagnosis/v2/weatherGuide.js');
+const weatherAdvice = await runner.load('lib/mimoru/weatherAdviceModel.js');
+const {buildEnvironmentPresentation} = await runner.load('lib/radar_v1/environmentPresentation.js');
+const {buildPressureForecastPresentation} = await runner.load('lib/radar_v1/pressureForecastPresentation.js');
 const {buildConstitutionPlan,buildConstitutionPlanSnapshot}=await runner.load('lib/diagnosis/v2/constitutionPlan.js');
 const ui=await runner.load('app/radar/utils.js');
 const {buildDisplayedCareItems}=await runner.load('lib/radar_v1/careActionItems.js');
@@ -158,7 +161,7 @@ test('chat targets retain bounded identifiers and discard caller-written labels 
 function memoryDb(){const rows=[];return {rows,from(){let filters=[],operation='select',values,head=false;const q={
  select(_columns,options){head=options?.head||false;return q},eq(k,v){filters.push(x=>x[k]===v);return q},gte(k,v){filters.push(x=>x[k]>=v);return q},lt(k,v){filters.push(x=>x[k]<v);return q},in(k,v){filters.push(x=>v.includes(x[k]));return q},insert(v){operation='insert';values=v;return q},update(v){operation='update';values=v;return q},
  async maybeSingle(){return {data:rows.find(x=>filters.every(f=>f(x)))||null}},then(resolve,reject){return Promise.resolve().then(()=>{if(operation==='insert'){if(rows.some(x=>x.user_id===values.user_id&&x.cache_key===values.cache_key))return {error:{code:'23505'}};rows.push({...values});return {data:[{...values}]}}const matches=rows.filter(x=>filters.every(f=>f(x)));if(operation==='update')matches.forEach(x=>Object.assign(x,values));return {data:head?null:matches.map(x=>({...x})),count:matches.length}}).then(resolve,reject)}};return q}};}
-async function service(db,generate){return injected('lib/mimoru/insightService.js',{supabaseServer:db,generateStructured:generate,randomUUID,OPENAI_RECORDS_LIVE_CHAT_MODEL:'test-model',buildSafetyIdentifier:()=> 'opaque-test-id',buildInsightGenerationInput,...model,insightError:error},['ensureInsight','findInsight']);}
+async function service(db,generate){return injected('lib/mimoru/insightService.js',{supabaseServer:db,generateStructured:generate,randomUUID,OPENAI_RECORDS_LIVE_CHAT_MODEL:'test-model',buildSafetyIdentifier:()=> 'opaque-test-id',buildInsightGenerationInput,...model,...weatherAdvice,insightError:error},['ensureInsight','findInsight']);}
 const args={userId:U,kind:'constitution',input:base};
 test('constitution and forecast requests use low reasoning and save each complete response once',async()=>{
  const db=memoryDb(),requests=[];
@@ -195,9 +198,73 @@ test('insight daily limit preserves ready explanations without spending chat quo
  const api=await service(db,async()=>{throw Error('must not generate')});await assert.rejects(api.ensureInsight(args),e=>e.code==='insight_daily_limit');
  db.rows[0]={...db.rows[0],cache_key:model.insightKey(args.kind,args.input,'test-model'),state:'ready',payload};assert.equal((await api.ensureInsight(args)).state,'ready');
 });
+
+const weatherDate = addDaysYmd(today, 4);
+const weatherForecast = {
+  signal: 1,
+  vendor_meta: { point_count: 24, pressure_windows: [
+    { direction: 'up', load: .7, peak: { start: '15:00', end: '21:00' } },
+    { direction: 'down', load: .6, peak: { start: '03:00', end: '09:00' } },
+  ] },
+  environmental_cautions: [{ key: 'cold', name: '寒さ', label: '寒さ', factors: ['cold'],
+    periods: [{ time: '06:00〜09:00', temp_min_c: 12, temp_max_c: 15, strength: 6, hours: 4 }] }],
+  computed: { radar_plan_meta: { risk_context: { constitution_context: {
+    core_code: 'brake_batt_small', symptom_focus: 'headache', axes: { cold_score: .8 },
+  } } } },
+  location: { lat: 34.6, lon: 135.5 }, answers: { notes: 'private' },
+};
+const weatherOwner = `member:${U}`;
+const tokens = await injected('lib/mimoru/weatherAdviceToken.js', {
+  createHmac, timingSafeEqual, process: { env: { SUPABASE_SERVICE_ROLE_KEY: 'fixture-signing-key' } },
+  getForecastEnvironmentalCautions: ui.getForecastEnvironmentalCautions, getRiskContext: ui.getRiskContext,
+  buildEnvironmentPresentation, buildPressureForecastPresentation, ...weatherAdvice,
+}, ['createWeatherAdviceToken', 'readWeatherAdviceToken']);
+const makeToken = forecast => tokens.createWeatherAdviceToken({ owner: weatherOwner, forecast, targetDate: weatherDate });
+const token = makeToken(weatherForecast);
+const weatherInput = tokens.readWeatherAdviceToken(token, weatherOwner);
+const weatherCopy = { advice: '朝の外出には羽織りものを一枚。気圧が上がる15〜21時に用事が続くなら、途中で座れる場所を見ておこう。' };
+
+test('weather advice uses only the selected day and the forecast facts and affinities needed for a suggestion', () => {
+  assert.deepEqual(weatherInput, {
+    target_date: weatherDate,
+    pressure: { state: 'attention', windows: [{ change: '上昇', time: '15〜21時' }, { change: '低下', time: '3〜9時' }] },
+    environment: [{ condition: '寒さ', time: '06:00〜09:00', outdoor_c: [12, 15], dew_c: [null, null], affinity: '寒さ' }],
+    stamina: '少なめ',
+  });
+  assert.equal(makeToken({ ...weatherForecast, updated_at: '2026-09-12T00:00:00Z' }), token);
+  assert.equal(tokens.readWeatherAdviceToken(token, `guest:${U}`), null);
+  assert.equal(tokens.readWeatherAdviceToken(token, `member:${E}`), null);
+  const [encoded, proof] = token.split('.');
+  assert.equal(tokens.readWeatherAdviceToken(`${encoded}x.${proof}`, weatherOwner), null);
+  const extreme = { ...weatherForecast, environmental_cautions: [{ key: 'extreme_heat_40', label: '酷暑への注意', level: 'critical' }] };
+  assert.equal(makeToken(extreme), null);
+});
+
+test('weather advice calls the model once for the same forecast and constitution and validates the prose', async () => {
+  const db = memoryDb();
+  const requests = [];
+  const api = await service(db, async request => {
+    requests.push(request);
+    return { data: weatherCopy };
+  });
+  const request = { userId: U, kind: 'weather_advice', input: weatherInput, targetDate: weatherDate };
+  assert.deepEqual((await api.ensureInsight(request)).insight, weatherCopy);
+  assert.deepEqual((await api.ensureInsight(request)).insight, weatherCopy);
+  assert.equal(requests.length, 1);
+  assert.deepEqual(JSON.parse(requests[0].input), weatherInput);
+  assert.deepEqual(requests[0].schema.required, ['advice']);
+  assert.equal(requests[0].store, false);
+  assert.equal(db.rows[0].kind, 'forecast');
+  assert.equal(db.rows[0].prompt_version, model.WEATHER_ADVICE_VERSION);
+  await api.ensureInsight({ ...request, input: { ...weatherInput, stamina: '充実' } });
+  assert.equal(requests.length, 2);
+  assert.throws(() => weatherAdvice.validateWeatherAdvice({ advice: '気圧が上がる23時に出かけるなら、羽織りものを持っていこう。' }, weatherInput));
+  assert.throws(() => weatherAdvice.validateWeatherAdvice({ advice: '朝は上着を。昼は外出を。夜はゆっくり。' }, weatherInput));
+});
+
 const generalConsentVersion = "general";
 const forecastConsentVersion = "forecast";
-async function route({userValue=user,consent=true,forecastOnly=false,access=true,subjectError=null,guest=null,resultRequested=false}={}){let calls=0;
+async function route({userValue=user,consent=true,forecastOnly=false,access=true,subjectError=null,guest=null,resultRequested=false}={}){const generations=[];
  const consentVersion = forecastOnly ? forecastConsentVersion : consent ? generalConsentVersion : null;
  const f=await injected('app/api/mimoru/insights/route.js',{
  requireGuestExperience:async()=>{if(!guest)throw error("check required","guest_expired",401);return guest},
@@ -209,8 +276,10 @@ async function route({userValue=user,consent=true,forecastOnly=false,access=true
  guestForecastSubject:async()=>({profile,base,daily:{mode:'today'},forecastId:F,targetDate:today}),
  NextResponse:{json:(body,opts)=>({body,status:opts?.status||200})},requireUser:async()=>({user:userValue}),getRecordsAccess:async()=>({personalized_forecast_enabled:access}),enforcePublicApiRateLimit:async()=>null,insightError:error,
  loadResultSubject:async()=>{if(subjectError)throw subjectError;return {profile,base,eventId:E,resultExplanationRequested:resultRequested}},loadForecastSubject:async()=>({profile,base,daily:{mode:'today'},forecastId:F,targetDate:today}),
- ensureInsight:async()=>{calls++;return {state:'ready',insight:payload}},
- },['POST']);return {post:async body=>f.POST({text:async()=>typeof body==='string'?body:JSON.stringify(body)}),calls:()=>calls};}
+ ensureInsight:async opts=>{generations.push(opts);return {state:'ready',insight:payload}},
+ readWeatherAdviceToken:tokens.readWeatherAdviceToken,jstDateString:()=>today,
+ withinForecastHorizon:(date,current)=>date>=current&&date<=addDaysYmd(current,9),
+ },['POST']);return {post:async body=>f.POST({text:async()=>typeof body==='string'?body:JSON.stringify(body)}),calls:()=>generations.length,generations};}
 test('HTTP endpoint enforces authentication, consent, entitlement and stale symptom before generation',async()=>{
  for(const [opts,status,body] of [[{userValue:null},401,{kind:'result'}],[{consent:false},403,{kind:'result'}],[{access:false},403,{kind:'forecast'}],[{},409,{kind:'result',symptom_focus:'sleep'}],[{subjectError:error('not found','subject_not_found',404)},404,{kind:'result'}]]){
   const api=await route(opts);assert.equal((await api.post(body)).status,status);assert.equal(api.calls(),0);
@@ -243,6 +312,23 @@ test('forecast permission generates the forecast and care explanation without un
   }
   const general = await route();
   assert.equal((await general.post({ kind: 'forecast', forecast_id: F })).body.data.forecast_only, false);
+});
+
+test('outlook advice requires forecast consent and the owner’s forecast token without loading care context', async () => {
+  const body = { kind: 'weather_advice', weather_advice_token: token, symptom_focus: 'untrusted' };
+  for (const [options, status] of [[{ consent: false }, 403], [{ access: false }, 403], [{ userValue: { id: E } }, 409]]) {
+    const api = await route(options);
+    assert.equal((await api.post(body)).status, status);
+    assert.equal(api.calls(), 0);
+  }
+  const member = await route({ forecastOnly: true });
+  assert.equal((await member.post(body)).body.data.forecast_only, true);
+  assert.deepEqual(member.generations, [{ userId: U, guest: false, guestRequest: null,
+    kind: 'weather_advice', input: weatherInput, targetDate: weatherDate }]);
+  const guest = await route({ userValue: null, guest: { id: E }, forecastOnly: true });
+  const guestToken = tokens.createWeatherAdviceToken({ owner: `guest:${E}`, forecast: weatherForecast, targetDate: weatherDate });
+  assert.equal((await guest.post({ ...body, weather_advice_token: guestToken })).status, 200);
+  assert.equal(guest.generations[0].guest, true);
 });
 
 test('member forecast permission is stored separately in scope and cannot authorize chat or analysis', async () => {

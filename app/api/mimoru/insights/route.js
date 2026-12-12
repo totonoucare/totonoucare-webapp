@@ -6,6 +6,9 @@ import { getRecordsAccess } from "@/lib/records/access";
 import { enforcePublicApiRateLimit } from "@/lib/publicApiRateLimit";
 import { loadResultSubject, loadForecastSubject, insightError } from "@/lib/mimoru/subjects";
 import { ensureInsight } from "@/lib/mimoru/insightService";
+import { readWeatherAdviceToken } from "@/lib/mimoru/weatherAdviceToken";
+import { withinForecastHorizon } from "@/lib/radar_v1/outlook";
+import { jstDateString } from "@/lib/dateJST";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,10 +19,12 @@ export async function POST(req) {
     const { user } = await requireUser(req);
 
     const raw = await req.text();
-    if (raw.length > 2048) return reply({ error: "リクエストが大きすぎます。" }, 413);
+    const tooLarge = () => reply({ error: "リクエストが大きすぎます。" }, 413);
+    if (raw.length > 4200) return tooLarge();
     let body;
-    try { body = JSON.parse(raw); } catch { return reply({ error: "リクエストを確認してください。" }, 400); }
-    if (!["result", "forecast"].includes(body?.kind)) return reply({ error: "解説の種類を確認してください。" }, 400);
+    try { body = JSON.parse(raw); } catch { return raw.length > 2048 ? tooLarge() : reply({ error: "リクエストを確認してください。" }, 400); }
+    if (raw.length > 2048 && body?.kind !== "weather_advice") return tooLarge();
+    if (!["result", "forecast", "weather_advice"].includes(body?.kind)) return reply({ error: "解説の種類を確認してください。" }, 400);
     const limited = await enforcePublicApiRateLimit(req, { route: "mimoru_insights", limit: 30, windowSeconds: 60 });
     if (limited) return limited;
     const guest = user ? null : await requireGuestExperience(req, body.kind === "result" ? body.result_id : null);
@@ -37,6 +42,18 @@ export async function POST(req) {
       if (!guest) {
         const access = await getRecordsAccess(user.id, { userCreatedAt: user.created_at });
         if (!access.personalized_forecast_enabled) return reply({ error: "予報の利用期間を確認してください。", code: "forecast_access_required" }, 403);
+      }
+      if (body.kind === "weather_advice") {
+        const owner = guest ? `guest:${guest.id}` : `member:${user.id}`;
+        const input = readWeatherAdviceToken(body.weather_advice_token, owner);
+        if (!input || !withinForecastHorizon(input.target_date, jstDateString())) {
+          throw insightError("予報を読み直してください。", "subject_changed", 409);
+        }
+        const daily = await ensureInsight({
+          userId: guest?.id || user.id, guest: Boolean(guest), guestRequest: guest ? req : null,
+          kind: "weather_advice", input, targetDate: input.target_date,
+        });
+        return reply({ data: { ...daily, forecast_only: forecastOnly } }, daily.state === "pending" ? 202 : 200);
       }
       subject = guest ? await guestForecastSubject(req, guest, body) : await loadForecastSubject({
         user, forecastId: body.forecast_id, mode: body.mode, lifestyleScene: body.lifestyle_scene || "general",

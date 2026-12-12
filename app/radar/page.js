@@ -1608,6 +1608,7 @@ export default function RadarPage() {
               forecast={forecast}
               coarse={displayDateMode === "future"}
               coreCode={coreCode}
+              adviceToken={bundle?.weather_advice_token}
               id={selectedIsToday ? undefined : "daily-care-section"}
               className="mt-5 px-1.5 pb-1.5"
             />
