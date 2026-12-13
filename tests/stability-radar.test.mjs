@@ -149,6 +149,50 @@ test("ほぼ一日の寒さと乾燥は、最後の一時間だけ寒い場合�
   assert.ok([...colderNight.featured, ...colderNight.additional].some(item => item.key === "cold"));
 });
 
+test("天気欄は寒さを終日につなぎ、午後からの乾燥を別の行に表示する", () => {
+  const weather = environmentWeather(hour => ({
+    temp_c: hour >= 15 ? 10 + (23 - hour) / 2 : 11.5 + hour / 4,
+    dew_point_c: hour >= 15 ? 5.5 : 9,
+  }));
+  const view = buildEnvironmentPresentation(weather.environmental_cautions);
+  assert.deepEqual(view.factorRows.map(row => [row.label, row.periods.map(period => period.time)]), [
+    ["寒さ", ["一日を通して"]],
+    ["乾燥", ["15時ごろから"]],
+  ]);
+  const [cold, dry] = view.factorRows;
+  assert.equal(cold.periods[0].temp_min_c, 10);
+  assert.equal(cold.periods[0].temp_max_c, 15);
+  assert.equal(dry.periods[0].dew_max_c, 5.5);
+  assert.ok([...view.featured, ...view.additional].some(caution => caution.key === "cold_dry"));
+});
+
+test("天気欄は目立つ3項目を選んで開始時刻順に並べる", () => {
+  const weather = environmentWeather(hour => {
+    if (hour < 3) return { temp_c: 12, dew_point_c: 10 };
+    if (hour < 7) return { temp_c: 20, dew_point_c: 5 };
+    if (hour < 11) return { temp_c: 22, dew_point_c: 17.2 };
+    if (hour < 16) return { temp_c: 34, dew_point_c: 13 };
+    return { temp_c: 23, dew_point_c: 10 };
+  });
+  assert.equal(weather.environmental_cautions.length, 4);
+  const view = buildEnvironmentPresentation(weather.environmental_cautions);
+  assert.deepEqual(view.factorRows.map(row => row.key), ["cold", "dry", "heat"]);
+});
+
+test("天気欄は複数の時間帯を保ち、6時間刻みの予報は大まかな時間帯で示す", () => {
+  const cold = () => ({ temp_c: 12, dew_point_c: 10 });
+  const gaps = environmentWeather(cold, [0, 1, 4, 5]);
+  const [coldRow] = buildEnvironmentPresentation(gaps.environmental_cautions).factorRows;
+  assert.deepEqual(coldRow.periods.map(period => period.time), ["0〜1時", "4〜5時"]);
+  const remote = environmentWeather(hour => ({
+    temp_c: 12, dew_point_c: hour >= 15 ? 5 : 10,
+  }), [3, 9, 15, 21]);
+  const view = buildEnvironmentPresentation(remote.environmental_cautions);
+  assert.deepEqual(view.factorRows.map(row => [row.label, row.periods[0].time]), [
+    ["寒さ", "一日を通して"], ["乾燥", "午後から"],
+  ]);
+});
+
 test("朝の寒さと気圧低下は一つの案内にまとめ、安定の日は気圧の注意を出さない", () => {
   const coldMorning = environmentWeather(hour => ({
     temp_c: hour >= 6 && hour <= 9 ? 15 : 22, dew_point_c: 10,
