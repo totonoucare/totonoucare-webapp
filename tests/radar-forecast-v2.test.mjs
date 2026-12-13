@@ -771,7 +771,8 @@ test("the forecast displays the leading weather concern with Mimoru's advice ins
   const cautionPosition = radarPageSource.indexOf("<ForecastEnvironment");
   assert.ok(pressurePosition >= 0 && cautionPosition > pressurePosition);
   assert.match(forecastEnvironmentSource, /<summary[\s\S]*?badge\.name \|\| badge\.label[\s\S]*?<\/summary>/);
-  assert.match(forecastEnvironmentSource, /<details id=\{id\}[\s\S]*?<GuideBotAvatar[\s\S]*?\{advice\}/);
+  assert.match(forecastEnvironmentSource, /<details id=\{id\}[\s\S]*?\{opened && <WeatherAdvice/);
+  assert.match(forecastEnvironmentSource, /function WeatherAdvice[\s\S]*?<GuideBotAvatar[\s\S]*?\{advice\}/);
 });
 
 test("weather peak language never treats the peak as symptom onset", () => {
