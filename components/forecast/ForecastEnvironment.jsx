@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { IconAttention, IconChevron } from "@/components/illust/icons/app";
 import { WeatherIcon } from "@/components/illust/icons/weather";
 import { GuideBotAvatar } from "@/components/illust/home/HeroGuideBot";
-import { buildWeatherAdvice, environmentPeriodLabel, isAllDayEnvironmentPeriod } from "@/lib/radar_v1/environmentPresentation";
+import { buildWeatherAdvice, environmentPeriodLabel } from "@/lib/radar_v1/environmentPresentation";
 import { buildPressureForecastPresentation } from "@/lib/radar_v1/pressureForecastPresentation";
 import { FORECAST_AI_NOTICE, useMimoruInsight } from "@/components/mimoru/InsightPanel";
 
@@ -25,26 +25,16 @@ function PeriodMetrics({ period, showTime = true }) {
   );
 }
 
-function EnvironmentCard({ caution }) {
-  const { urgent, lead, otherPeriods, name, label, detail, factors } = caution;
-  const allDay = !urgent && isAllDayEnvironmentPeriod(lead);
+function EnvironmentWarning({ caution }) {
+  const { lead, otherPeriods, name, label, detail } = caution;
   return (
-    <article className={`space-y-2 rounded-[20px] px-4 py-3.5 ring-1 ${urgent ? "bg-[#FFF3E9] text-[#714624] ring-[#EBD1B9]" : "bg-[#F3F8F5] text-[#24473B] ring-[#DEEAE2]"}`}>
+    <article className="space-y-2 rounded-[20px] bg-[#FFF3E9] px-4 py-3.5 text-[#714624] ring-1 ring-[#EBD1B9]">
       <h3 className="flex items-center gap-2 text-sm font-black">
-        {urgent ? <IconAttention className="h-5 w-5 shrink-0" />
-          : factors?.map(factor => <WeatherIcon key={factor} triggerKey={factor} className="h-5 w-5 shrink-0" />)}
+        <IconAttention className="h-5 w-5 shrink-0" />
         {name || label}
       </h3>
-      {allDay ? (
-        <>
-          <p className="text-xs font-bold">{environmentPeriodLabel(lead)}</p>
-          <details className="text-xs">
-            <summary className="cursor-pointer font-semibold">気温と露点を見る</summary>
-            <div className="mt-2"><PeriodMetrics period={lead} showTime={false} /></div>
-          </details>
-        </>
-      ) : lead && <PeriodMetrics period={lead} />}
-      {(urgent || !lead) && detail && <p className="text-sm leading-6">{detail}</p>}
+      {lead && <PeriodMetrics period={lead} />}
+      {detail && <p className="text-sm leading-6">{detail}</p>}
       {otherPeriods.length > 0 && (
         <details className="border-t border-current/10 pt-2 text-xs">
           <summary className="cursor-pointer font-bold">ほかの時間帯</summary>
@@ -54,6 +44,41 @@ function EnvironmentCard({ caution }) {
         </details>
       )}
     </article>
+  );
+}
+
+function EnvironmentFactorRow({ factor }) {
+  const { key, label, periods } = factor;
+  const [first] = periods;
+  const hasDetails = periods.length > 1
+    || formatRange(first.temp_min_c, first.temp_max_c) || formatRange(first.dew_min_c, first.dew_max_c);
+  const rowClass = "flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2";
+  const content = (
+    <>
+      <span className="flex flex-1 items-center gap-2 text-sm font-black">
+        <WeatherIcon triggerKey={key} className="h-5 w-5 shrink-0" />
+        {label}
+      </span>
+      <span className="text-xs font-semibold tabular-nums">
+        {first.time}{periods.length > 1 && " ほか"}
+      </span>
+    </>
+  );
+
+  return (
+    <li>
+      {hasDetails ? (
+        <details className="group/factor">
+          <summary className={`${rowClass} cursor-pointer list-none rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#428D78] [&::-webkit-details-marker]:hidden`}>
+            {content}
+            <IconChevron aria-hidden="true" className="h-3.5 w-3.5 shrink-0 group-open/factor:rotate-90" />
+          </summary>
+          <div className="space-y-2 px-3 pb-3">
+            {periods.map((period, index) => <PeriodMetrics key={index} period={period} showTime={periods.length > 1} />)}
+          </div>
+        </details>
+      ) : <div className={rowClass}>{content}</div>}
+    </li>
   );
 }
 
@@ -94,14 +119,16 @@ function WeatherAdvice({ adviceToken, pressure, caution, coreCode }) {
 
 export default function ForecastEnvironment({ presentation, forecast, coarse, coreCode, adviceToken, id, className = "" }) {
   const [opened, setOpened] = useState(false);
-  const { featured, additional } = presentation;
-  const cautions = [...featured, ...additional];
-  const lead = cautions[0];
+  const { featured, additional, factorRows } = presentation;
+  const warnings = featured.filter(caution => caution.urgent);
+  const lead = featured[0] || additional[0];
   const pressure = buildPressureForecastPresentation(forecast, { coarse });
   const pressureAttention = pressure.state === "attention";
   if (!id && !lead && !pressureAttention) return null;
 
-  const badge = lead || (pressureAttention ? { name: "気圧の変化", factors: ["pressure_shift"] } : null);
+  const badge = warnings[0] || (factorRows.length
+    ? { name: factorRows.map(row => row.label).join("・"), factors: factorRows.map(row => row.key) }
+    : pressureAttention ? { name: "気圧の変化", factors: ["pressure_shift"] } : null);
   return (
     <section aria-labelledby="forecast-environment-title" className={className}>
       <details id={id} tabIndex={id ? -1 : undefined} className="group rounded-[18px] bg-white ring-1 ring-[#DEEAE2]"
@@ -122,9 +149,13 @@ export default function ForecastEnvironment({ presentation, forecast, coarse, co
           <IconChevron aria-hidden="true" className="h-4 w-4 shrink-0 text-[#31594D] group-open:rotate-90" />
         </summary>
         <div className="space-y-3 border-t border-[#E3EDE6] p-4">
-          {featured.filter(caution => caution.urgent).map(caution => <EnvironmentCard key={caution.key} caution={caution} />)}
+          {warnings.map(caution => <EnvironmentWarning key={caution.key} caution={caution} />)}
           {opened && <WeatherAdvice key={adviceToken} adviceToken={adviceToken} pressure={pressure} caution={lead} coreCode={coreCode} />}
-          {cautions.filter(caution => !caution.urgent).map(caution => <EnvironmentCard key={caution.key} caution={caution} />)}
+          {factorRows.length > 0 && (
+            <ul aria-label="気温と空気の湿り具合" className="divide-y divide-[#DEEAE2] rounded-[18px] bg-[#F3F8F5] text-[#24473B] ring-1 ring-[#DEEAE2]">
+              {factorRows.map(factor => <EnvironmentFactorRow key={factor.key} factor={factor} />)}
+            </ul>
+          )}
         </div>
       </details>
     </section>
