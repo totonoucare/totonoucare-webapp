@@ -5,7 +5,7 @@ import { personalizeForecastV2, personalizePublicForecastV2 } from "../lib/radar
 import { normalizeMetnoForTargetDate, hasPressureInterval } from "../lib/radar_v1/metnoNormalize.js";
 import { forecastDisplayPoints } from "../lib/radar_v1/forecastPresentation.js";
 import { buildPressureForecastPresentation } from "../lib/radar_v1/pressureForecastPresentation.js";
-import { buildEnvironmentPresentation, buildWeatherAdvice } from "../lib/radar_v1/environmentPresentation.js";
+import { buildEnvironmentPresentation, buildWeatherAdvice, environmentPeriodLabel } from "../lib/radar_v1/environmentPresentation.js";
 import { buildWeatherGuide, forecastPressureReason } from "../lib/diagnosis/v2/weatherGuide.js";
 import { goalProjection } from "../lib/diagnosis/v2/goals.js";
 
@@ -129,6 +129,24 @@ test("気圧の注意がある日は、環境の注意がなくても方向・�
   });
   assert.match(buildWeatherAdvice({ pressure, coreCode: "brake_batt_small" }), /上がる15〜21時.*座って/);
   assert.match(buildWeatherAdvice({ pressure, coreCode: "accel_batt_large" }), /上がる15〜21時.*別の時間/);
+});
+
+test("ほぼ一日の寒さと乾燥は、最後の一時間だけ寒い場合を一枚にまとめる", () => {
+  const forecast = lastTemp => environmentWeather(hour => ({
+    temp_c: hour === 23 ? lastTemp : 8 + hour / 10,
+    dew_point_c: hour === 23 ? 8.5 : 5.5,
+  }));
+  const display = buildEnvironmentPresentation(forecast(9).environmental_cautions);
+  assert.deepEqual([...display.featured, ...display.additional].map(caution => caution.key), ["cold_dry"]);
+  const [caution] = display.featured;
+  assert.equal(caution.lead.time, "00:00〜22:00");
+  assert.equal(environmentPeriodLabel(caution.lead), "ほぼ一日");
+  const pressure = buildPressureForecastPresentation({
+    signal: 1, pressure_direction: "down", peak_start: "11:00", peak_end: "14:00",
+  });
+  assert.equal(buildWeatherAdvice({ pressure, caution }), buildWeatherAdvice({ pressure }));
+  const colderNight = buildEnvironmentPresentation(forecast(4).environmental_cautions);
+  assert.ok([...colderNight.featured, ...colderNight.additional].some(item => item.key === "cold"));
 });
 
 test("朝の寒さと気圧低下は一つの案内にまとめ、安定の日は気圧の注意を出さない", () => {

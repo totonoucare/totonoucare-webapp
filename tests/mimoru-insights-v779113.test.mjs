@@ -260,6 +260,13 @@ test('weather advice calls the model once for the same forecast and constitution
   assert.equal(requests.length, 2);
   assert.throws(() => weatherAdvice.validateWeatherAdvice({ advice: '気圧が上がる23時に出かけるなら、羽織りものを持っていこう。' }, weatherInput));
   assert.throws(() => weatherAdvice.validateWeatherAdvice({ advice: '朝は上着を。昼は外出を。夜はゆっくり。' }, weatherInput));
+  for (const advice of [
+    '朝の外出は羽織りものがあると安心です。',
+    '朝は上着を一枚持っていきましょう。',
+    '朝は上着を一枚持っていってくださいね。',
+    '朝は冷えますよ。羽織りものを一枚持っていこう。',
+  ]) assert.throws(() => weatherAdvice.validateWeatherAdvice({ advice }, weatherInput), /invalid_weather_advice/);
+  assert.deepEqual(weatherAdvice.validateWeatherAdvice(weatherCopy, weatherInput), weatherCopy);
 });
 
 const generalConsentVersion = "general";
