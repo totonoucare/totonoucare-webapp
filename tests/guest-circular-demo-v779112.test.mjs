@@ -40,7 +40,8 @@ test("hero, both CTA entries, region choice, signs and start-guide order remain"
 
 test("public and personalized forecasts share the pressure-window presentation", async () => {
   assert.match(demo, /<ForecastPressureDetails forecast=\{forecast\} compact/);
-  assert.match(await source("app/radar/page.js"), /<ForecastPressureDetails forecast=\{forecast\}/);
+  assert.match(await source("components/forecast/ForecastPressureDetails.jsx"), /buildPressureForecastPresentation\(forecast,/);
+  assert.match(await source("components/forecast/ForecastEnvironment.jsx"), /buildPressureForecastPresentation\(forecast,/);
 });
 
 test("all three public weather groups keep their phenomenon labels and high/middle/low values", () => {

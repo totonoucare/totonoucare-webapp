@@ -13,7 +13,6 @@ import FoodCombinationCard from "./FoodCombinationCard";
 import CareExplanationDetails from "@/components/mimoru/CareExplanationDetails";
 import { buildCareExplanationTargets, foodExplanationTarget } from "@/lib/radar_v1/careExplanationTargets";
 import DrinkCareCard from "./DrinkCareCard";
-import ForecastPressureDetails from "@/components/forecast/ForecastPressureDetails";
 import ForecastEnvironment from "@/components/forecast/ForecastEnvironment";
 import { buildEnvironmentPresentation } from "@/lib/radar_v1/environmentPresentation";
 import ForecastHeaderControls from "@/components/forecast/ForecastHeaderControls";
@@ -34,6 +33,7 @@ import Button from "@/components/ui/Button";
 import { WeatherIcon } from "@/components/illust/icons/weather";
 import {
   IconBolt,
+  IconInfo,
   IconRadar,
   IconRipple,
   IconBowl,
@@ -1410,9 +1410,6 @@ export default function RadarPage() {
               <div className="mt-4 text-[20px] font-black tracking-tight text-slate-900">
                 {RADAR_LOADING_HINTS[loadingHintIndex] || RADAR_LOADING_HINTS[0]}
               </div>
-              <div className="mt-3 text-[14px] font-bold leading-6 text-slate-600">
-                選んだ日の気圧の変化と体質から、安定度を計算しています。
-              </div>
               <div className="mt-5 h-2 w-full overflow-hidden rounded-full bg-white/80 ring-1 ring-black/5">
                 <div className="h-full w-1/3 animate-[pulse_1.4s_ease-in-out_infinite] rounded-full bg-[var(--accent-ink)]/55" />
               </div>
@@ -1560,36 +1557,39 @@ export default function RadarPage() {
               <div className="pointer-events-none absolute left-1/2 top-[124px] h-[150px] w-[150px] -translate-x-1/2 rounded-full border border-white/20 opacity-70" />
 
               <div className="relative">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="grid h-12 w-12 place-items-center rounded-[16px] bg-white/78 text-[var(--accent-ink)] ring-1 ring-black/5 shadow-sm shrink-0">
-                      <IconRadar className="h-8 w-8" />
-                    </div>
-                    <div className="min-w-0">
-                      <h2 id="forecast-overview-heading" className="text-[15px] font-black tracking-tight text-slate-900">
-                        {scoreCardTitle}
-                      </h2>
-                      <p className="mt-0.5 text-xs leading-4 text-slate-600">気圧の変化 × あなたの体質</p>
-                    </div>
+                <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-1.5 min-[360px]:gap-x-2.5">
+                  <div className="row-span-2 grid h-7 w-7 place-items-center rounded-[12px] bg-white/80 text-[var(--accent-ink)] shadow-sm ring-1 ring-black/5 min-[360px]:h-9 min-[360px]:w-9">
+                    <IconRadar className="h-5 w-5 min-[360px]:h-6 min-[360px]:w-6" />
                   </div>
+                  <h2 id="forecast-overview-heading" className="self-center text-balance text-sm font-black leading-snug tracking-tight text-slate-900 min-[360px]:text-[15px]">
+                    {scoreCardTitle}
+                  </h2>
 
                   <span
                     className={[
-                      "inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[13px] font-black shadow-sm shrink-0",
+                      "inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-1.5 text-xs font-black shadow-sm min-[360px]:gap-1.5 min-[360px]:px-2.5",
                       signalBadgeClass(forecast.signal),
                     ].join(" ")}
                   >
                     <span
                       className={[
-                        "h-2.5 w-2.5 rounded-full",
+                        "h-2 w-2 rounded-full",
                         signalDotClass(forecast.signal),
                       ].join(" ")}
                     />
                     {forecast.vendor_meta?.pressure_available === false ? "データ不足" : forecastModeLabel}
                   </span>
+                  <details key={activeTargetDate} className="col-span-2 col-start-2">
+                    <summary className="inline-flex min-h-8 cursor-pointer list-none items-center gap-1.5 rounded-md text-xs font-semibold text-slate-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#428D78] [&::-webkit-details-marker]:hidden">
+                      天気 × 体質
+                      <IconInfo className="h-4 w-4" />
+                      <span className="sr-only">スコアの見方</span>
+                    </summary>
+                    <p className="rounded-xl bg-white/85 px-3 py-2 text-xs leading-5 text-slate-700">スコアは気圧の変化と体質から算出しています。</p>
+                  </details>
                 </div>
 
-                <div className="relative mx-auto mt-3 max-w-[420px] px-1">
+                <div className="relative mx-auto mt-1 max-w-[420px] px-1">
                   {forecast.vendor_meta?.pressure_available === false
                     ? <p className="p-4 text-center text-sm">気圧の変化を計算できる予報データがまだありません。</p>
                     : <ForecastGauge
@@ -1598,7 +1598,6 @@ export default function RadarPage() {
                         animationKey={`${bundle?.target_date || ""}-${currentForecastScore}-${forecast.signal}-${triggerKey}-${coreCode || "guide"}`}
                         coreCode={coreCode}
                       />}
-                  <ForecastPressureDetails forecast={forecast} coarse={displayDateMode === "future"} />
                 </div>
               </div>
             </div>

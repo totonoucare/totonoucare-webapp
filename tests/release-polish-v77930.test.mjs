@@ -117,7 +117,7 @@ test("予報カードは警戒度、影響要素、気をつけたい時間帯�
   const guide = await source("app/guide/GuideClient.jsx");
 
   assert.match(radarPage, /<ForecastGauge/);
-  assert.match(radarPage, /<ForecastGauge[\s\S]*?<ForecastPressureDetails/);
+  assert.match(radarPage, /<ForecastGauge[\s\S]*?<ForecastEnvironment/);
   assert.doesNotMatch(radarPage, /今日の見立て|明日の見立て|体感と整え方|getForecastModeLead/);
   assert.doesNotMatch(radarPage, /showBodySignNumbers|bodySigns\.map|出やすいサイン/);
 
