@@ -106,7 +106,7 @@ test("文章ヘルパーは比較データなしで動作し、予報画面は�
   assert.match(today, /^今日は/);
   assert.match(tomorrowWithoutComparison, /^明日は/);
   assert.match(page, /if \(shouldRefreshBothDates\)[\s\S]*?targetDate === today \? tomorrow : today/);
-  assert.match(page, /<ForecastPressureDetails forecast=/);
+  assert.match(page, /<ForecastEnvironment\s+[\s\S]*?forecast=\{forecast\}/);
   assert.doesNotMatch(page, /getForecastModeLead|todayComparisonScore/);
   assert.doesNotMatch(page, /体調ゆらぎ予報/);
   assert.match(gauge, /<tspan fontSize="34">\{animatedIndex\}<\/tspan>/);

@@ -749,12 +749,13 @@ test("today remains morning-fixed and only tomorrow refreshes in the evening", (
   assert.match(notificationSource, /generationSlot: "notification_fallback"/);
 });
 
-test("forecast UI presents pressure and temperature in the same forecast panel", () => {
-  assert.match(radarPageSource, /<ForecastPressureDetails forecast=\{forecast\}/);
+test("forecast UI lists pressure, temperature and moisture together under the gauge", () => {
   const overview = radarPageSource.slice(radarPageSource.indexOf("<Module data-forecast-overview"),
     radarPageSource.indexOf("{selectedIsToday && <Module"));
-  assert.match(overview, /<ForecastPressureDetails[\s\S]+<ForecastEnvironment\s+[^>]*presentation=\{environmentPresentation\}/);
-  assert.doesNotMatch(radarPageSource, /<WeatherInfluences|<PressureWindows/);
+  assert.match(overview, /<ForecastGauge[\s\S]+<ForecastEnvironment\s+[^>]*presentation=\{environmentPresentation\}/);
+  assert.match(overview, /<details[^>]*>\s*<summary[^>]*>\s*天気 × 体質[\s\S]+スコアは気圧の変化と体質から算出しています。/);
+  assert.match(forecastEnvironmentSource, /<ul role="list"[^>]*>\s*<PressureFeatureRows[^>]*>\s*\{factorRows\.map/);
+  assert.doesNotMatch(radarPageSource, /<ForecastPressureDetails|<WeatherInfluences|<PressureWindows/);
 });
 
 test("weather presentation retains phenomena internally and distinguishes calm from unknown data", () => {
@@ -766,13 +767,9 @@ test("weather presentation retains phenomena internally and distinguishes calm f
   assert.match(weatherInfluencesSource, /flex-wrap/);
 });
 
-test("the forecast displays the leading weather concern with Mimoru's advice inside a disclosure", () => {
-  const pressurePosition = radarPageSource.indexOf("<ForecastPressureDetails forecast=");
-  const cautionPosition = radarPageSource.indexOf("<ForecastEnvironment");
-  assert.ok(pressurePosition >= 0 && cautionPosition > pressurePosition);
-  assert.match(forecastEnvironmentSource, /<summary[\s\S]*?badge\.name \|\| badge\.label[\s\S]*?<\/summary>/);
-  assert.match(forecastEnvironmentSource, /<details id=\{id\}[\s\S]*?\{opened && <WeatherAdvice/);
-  assert.match(forecastEnvironmentSource, /function WeatherAdvice[\s\S]*?<GuideBotAvatar[\s\S]*?\{advice\}/);
+test("Mimoru's advice opens below the weather features", () => {
+  assert.match(forecastEnvironmentSource, /\{factorRows\.map[\s\S]*?<details id=\{id\}[\s\S]*?<summary[\s\S]*?<GuideBotAvatar[\s\S]*?ミモルのアドバイス[\s\S]*?\{opened && <WeatherAdvice/);
+  assert.match(forecastEnvironmentSource, /function WeatherAdvice[\s\S]*?aria-live="polite">\{advice\}/);
 });
 
 test("weather peak language never treats the peak as symptom onset", () => {
@@ -906,7 +903,7 @@ test("temperature wording separates change absolute load and safety caution", ()
   assert.match(radarUtilsSource, /if \(direction === "down"\) return "気温低下"/);
   assert.match(radarUtilsSource, /return "寒暖差"/);
   assert.doesNotMatch(radarUtilsSource, /気温差/);
-  assert.match(forecastEnvironmentSource, /天気に合わせた過ごし方/);
+  assert.match(forecastEnvironmentSource, /天気の特徴/);
   assert.match(forecastEnvironmentSource, /外気温 \{temperature\}/);
   assert.match(forecastEnvironmentSource, /露点 \{dew\}/);
 });
