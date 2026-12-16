@@ -114,14 +114,13 @@ function PressureFeatureRows({ state, windows }) {
   );
 }
 
-function WeatherAdvice({ adviceToken, pressure, caution, coreCode }) {
+function WeatherAdvice({ adviceToken, fallback }) {
   const noticeId = useId();
   const insight = useMimoruInsight({ kind: "weather_advice", weather_advice_token: adviceToken }, Boolean(adviceToken));
   const waiting = insight.loading && !insight.data?.advice;
   const advice = waiting
     ? "過ごし方を考え中…"
-    : insight.data?.advice || buildWeatherAdvice({ pressure, caution, coreCode });
-  if (!advice) return null;
+    : insight.data?.advice || fallback || "過ごし方のヒントを用意できなかったよ。";
 
   return (
     <div className="rounded-xl bg-[#F3F8F5] px-3.5 py-3 text-[#24473B]">
@@ -145,15 +144,36 @@ function WeatherAdvice({ adviceToken, pressure, caution, coreCode }) {
   );
 }
 
-export default function ForecastEnvironment({ presentation, forecast, coarse, coreCode, adviceToken, id, className = "" }) {
+function WeatherAdviceDisclosure({ id, adviceToken, fallback }) {
   const [opened, setOpened] = useState(false);
+  return (
+    <details id={id} tabIndex={id ? -1 : undefined} className="group/advice rounded-b-[20px] border-t border-[#E3EDE6]"
+      onToggle={event => {
+        if (event.target === event.currentTarget) setOpened(event.currentTarget.open);
+      }}>
+      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 rounded-b-[20px] px-3.5 py-2 text-sm font-bold text-[#24473B] hover:bg-[#F3F8F5] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#428D78] [&::-webkit-details-marker]:hidden">
+        <GuideBotAvatar className="h-7 w-7 shrink-0" />
+        ミモルのアドバイス
+        <IconChevron className="ml-auto h-4 w-4 shrink-0 group-open/advice:rotate-90" />
+      </summary>
+      <div className="px-3 pb-3">
+        {opened && <WeatherAdvice key={adviceToken} adviceToken={adviceToken} fallback={fallback} />}
+      </div>
+    </details>
+  );
+}
+
+export default function ForecastEnvironment({ presentation, forecast, coarse, coreCode, adviceToken, id, className = "" }) {
   const { featured, additional, factorRows } = presentation;
   const warnings = featured.filter(caution => caution.urgent);
   const lead = featured[0] || additional[0];
   const pressure = buildPressureForecastPresentation(forecast, { coarse });
   const hasRows = pressure.state === "attention" || pressure.windows.length > 0 || factorRows.length > 0;
+  const fallback = buildWeatherAdvice({ pressure, caution: lead, coreCode });
+  const hasAdvice = Boolean(adviceToken || fallback);
+  const sectionId = hasAdvice ? undefined : id;
   return (
-    <section aria-labelledby="forecast-environment-title" className={className}>
+    <section id={sectionId} tabIndex={sectionId ? -1 : undefined} aria-labelledby="forecast-environment-title" className={className}>
       <div className="rounded-[20px] bg-white ring-1 ring-[#DEEAE2]">
         <h3 id="forecast-environment-title" className="px-3.5 pb-1 pt-3.5 text-sm font-black text-slate-900">天気の特徴</h3>
         <div className="p-2">
@@ -171,19 +191,7 @@ export default function ForecastEnvironment({ presentation, forecast, coarse, co
             {pressure.state === "unavailable" ? "天気の詳しい情報はまだありません。" : "目立つ気象の変化はなさそうです。"}
           </p>}
         </div>
-        <details id={id} tabIndex={id ? -1 : undefined} className="group/advice rounded-b-[20px] border-t border-[#E3EDE6]"
-          onToggle={event => {
-            if (event.target === event.currentTarget) setOpened(event.currentTarget.open);
-          }}>
-          <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 rounded-b-[20px] px-3.5 py-2 text-sm font-bold text-[#24473B] hover:bg-[#F3F8F5] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#428D78] [&::-webkit-details-marker]:hidden">
-            <GuideBotAvatar className="h-7 w-7 shrink-0" />
-            ミモルのアドバイス
-            <IconChevron className="ml-auto h-4 w-4 shrink-0 group-open/advice:rotate-90" />
-          </summary>
-          <div className="px-3 pb-3">
-            {opened && <WeatherAdvice key={adviceToken} adviceToken={adviceToken} pressure={pressure} caution={lead} coreCode={coreCode} />}
-          </div>
-        </details>
+        {hasAdvice && <WeatherAdviceDisclosure id={id} adviceToken={adviceToken} fallback={fallback} />}
       </div>
     </section>
   );
