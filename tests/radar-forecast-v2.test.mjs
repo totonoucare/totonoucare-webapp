@@ -768,7 +768,10 @@ test("weather presentation retains phenomena internally and distinguishes calm f
 });
 
 test("Mimoru's advice opens below the weather features", () => {
-  assert.match(forecastEnvironmentSource, /\{factorRows\.map[\s\S]*?<details id=\{id\}[\s\S]*?<summary[\s\S]*?<GuideBotAvatar[\s\S]*?ミモルのアドバイス[\s\S]*?\{opened && <WeatherAdvice/);
+  assert.match(forecastEnvironmentSource, /\{factorRows\.map[\s\S]*?\{hasAdvice && <WeatherAdviceDisclosure id=\{id\}/);
+  assert.match(forecastEnvironmentSource, /<details id=\{id\}[\s\S]*?<summary[\s\S]*?<GuideBotAvatar[\s\S]*?ミモルのアドバイス[\s\S]*?\{opened && <WeatherAdvice/);
+  assert.match(forecastEnvironmentSource, /const hasAdvice = Boolean\(adviceToken \|\| fallback\);/);
+  assert.match(forecastEnvironmentSource, /const sectionId = hasAdvice \? undefined : id;\s*return \(\s*<section id=\{sectionId\}/);
   assert.match(forecastEnvironmentSource, /function WeatherAdvice[\s\S]*?aria-live="polite">\{advice\}/);
 });
 
