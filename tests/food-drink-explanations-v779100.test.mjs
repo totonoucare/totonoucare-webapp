@@ -124,38 +124,42 @@ async function component(name,deps={}){
   return new Function('h',...Object.keys(deps),source.replace(/^import .*;\r?\n/gm,'').replace('export default function','function')+`\nreturn ${name};`)(h,...Object.values(deps));
 }
 const CareTheoryDetails=await component('CareTheoryDetails');
-const copySource=await fs.readFile(new URL('../components/mimoru/CareExplanationDetails.jsx',import.meta.url),'utf8');
-const CareExplanationDetails=new Function('h',copySource.replace(/^import .*;\r?\n/gm,'').replace('export default function','function')+'\nreturn CareExplanationDetails;')(h);
-const aiCopy={item_key:'test',reason:'AIによる今回の選定理由',theory:'AIによる東洋医学の説明',guidance:'AIによる加減',check:'前後の体感'};
-const FoodCard=await component('FoodCombinationCard',{CareExplanationDetails});
-const DrinkCard=await component('DrinkCareCard',{CareExplanationDetails});
+const FoodCard=await component('FoodCombinationCard');
+const DrinkCard=await component('DrinkCareCard');
+const comment=reason=>h('details',{'data-care-comment':true},h('summary',{},'このケアを選んだ理由'),h('p',{},reason));
 
-test('actual drink card shows short reason and caffeine outside a closed theory section',()=>{
+test('actual drink card keeps preparation and caffeine visible alongside the closed comment',()=>{
   const detail=drinks.buildDrinkActionCard({triggerKey:'damp',subLabels:['fluid_damp'],targetDate:'2026-10-15'}).item_details[0];
-  const tree=DrinkCard({label:detail.label,detail,explanation:aiCopy,action:h('button',{},'飲んだ')});
+  const tree=DrinkCard({label:detail.label,detail,comment:comment(detail.public_reason),action:h('button',{},'飲んだ')});
   const folds=nodes(tree,'details');assert.equal(folds.length,1);assert.ok(!folds[0].props.open);
-  assert.equal(text(nodes(folds[0],'summary')[0]),'東洋医学での考え方と取り入れ方');
-  assert.ok(!text(folds[0]).includes(detail.public_reason));
-  assert.ok(tree.children.some(child=>text(child)===aiCopy.reason));
+  assert.ok(folds[0].props['data-care-comment']);
+  assert.ok(text(folds[0]).includes(detail.public_reason));
+  assert.ok(!tree.children.some(child=>text(child)===detail.public_reason));
   assert.ok(tree.children.some(child=>text(child)===detail.how_to));
   assert.ok(tree.children.some(child=>text(child)===detail.caffeine_label));
   assert.equal(nodes(tree,'button').length,1);
   assert.equal(CareTheoryDetails({details:[]}),null);
 });
 
-test('actual food card leads with the recipe and the answers used to choose it',()=>{
+test('actual food card leads with the recipe and places its comment before ingredient recording',()=>{
   const card=food.buildTcmFoodPlan(options).action_cards.find(card=>card.key==='choice');
-  const tree=FoodCard({card,actions:[{},{}],recordLabels:['胃腸の不調（食後に胃がもたれる）'],explanation:aiCopy,renderAction:()=>h('button',{},'食べた')});
+  const ingredientTargets = [{item_key:'first'},{item_key:'second'}];
+  const chosen = [];
+  const tree=FoodCard({card,actions:[{},{}],targets:ingredientTargets,recordLabels:['胃腸の不調（食後に胃がもたれる）'],
+    comment:comment(card.proposal.public_reason),renderAction:()=>h('button',{},'食べた'),
+    renderComment:item=>{chosen.push(item.item_key);return comment(item.item_key);}});
   assert.equal(tree.children[0].type,'h3');
   assert.equal(text(tree.children[0]),card.proposal.meal_example);
   assert.match(text(tree.children[1]),/選定に使った記録.*食後に胃がもたれる/);
-  assert.equal(text(tree.children.find(n=>n.props?.['data-mimoru-care-reason'])),aiCopy.reason);
   assert.ok(nodes(tree,'p').every(node=>!node.props['data-care-policy']));
-  assert.equal(nodes(tree,'details').length,1);assert.ok(!nodes(tree,'details')[0].props.open);
-  assert.ok(!text(tree).includes('今回選んだ理由'));
+  const folds=nodes(tree,'details');
+  assert.equal(folds.length,3);
+  assert.ok(folds.every(fold=>!fold.props.open));
+  assert.ok(text(folds[0]).includes(card.proposal.public_reason));
+  assert.deepEqual(chosen,['first','second']);
+  assert.ok(tree.children.indexOf(folds[0]) < tree.children.findIndex(child=>text(child).includes('実際に食べた食材を記録')));
   assert.equal(nodes(tree,'button').length,2);
-  const neutral=FoodCard({card,recordLabels:[],renderAction:()=>null});
-  assert.ok(text(neutral).includes(card.proposal.public_reason));
+  const neutral=FoodCard({card,recordLabels:[],renderAction:()=>null,comment:comment(card.proposal.public_reason)});
   assert.doesNotMatch(text(neutral),/選定に使った記録/);
 });
 
