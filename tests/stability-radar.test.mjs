@@ -49,13 +49,42 @@ test("アクセル×低下とブレーキ×上昇は同じ最大10％、中間�
   assert.equal(points(forecast(falling, 1)), points(forecast(rising, -1)));
 });
 
-test("朝に低下して夜に上昇する日は両方の区間を保持し、最大負荷を採用する", () => {
+test("朝に低下して夜に上昇する日は両方の区間を保持し、日全体の負荷を補正する", () => {
   const p = Array.from({ length: 24 }, (_, h) => 1016 - Math.min(6, Math.max(0, h - 3)) + Math.min(6, Math.max(0, h - 15)));
   const result = forecast(weather(p));
   const [first, second] = result.meta.score_trace.directional_loads;
   assert.deepEqual([first.peak.start, first.peak.end], ["03:00", "09:00"]);
   assert.deepEqual([second.peak.start, second.peak.end], ["15:00", "21:00"]);
-  assert.equal(points(result), points(forecast(falling)));
+  assert.equal(forecastDisplayPoints(result.meta.score_trace.peak_pressure_score_0_10), points(forecast(falling)));
+  assert.ok(points(result) > points(forecast(falling)));
+  assert.ok(personalizePublicForecastV2({ weatherStress: weather(p) }).meta.score_trace.additional_pressure_score_0_10 > 0);
+});
+
+function overnightThenEvening(drop, rise) {
+  return weather(Array.from({ length: 24 }, (_, hour) =>
+    1017 - drop * Math.min(hour / 12, 1) + rise * Math.max(0, Math.min((hour - 17) / 3, 1))));
+}
+
+test("0〜12時の低下と17〜20時の上昇で最大51点の試算は56点になる", () => {
+  const result = forecast(overnightThenEvening(7.8, 3.2), -1, -1);
+  const view = buildPressureForecastPresentation({
+    signal: result.signal, vendor_meta: { pressure_windows: result.meta.score_trace.directional_loads },
+  });
+  assert.deepEqual(view.windows.map(window => [window.time, window.score]), [["17〜20時", 51], ["0〜12時", 45]]);
+  assert.equal(points(result), 56);
+  assert.equal(result.signal, 1);
+});
+
+test("補正は弱い変動や重なる区間には適用せず、別々の強い変動でも10点まで", () => {
+  const weak = forecast(overnightThenEvening(7.8, 1.3), -1, -1);
+  assert.equal(weak.meta.score_trace.additional_pressure_score_0_10, 0);
+  const nested = weather(Array.from({ length: 13 }, (_, h) =>
+    h <= 5 ? 1005 + 1.5 * h : 1009.5 + 1.25 * (h - 6)));
+  const overlap = forecast(nested, -1, -1);
+  assert.ok(overlap.meta.score_trace.directional_loads.every(row => row.load >= 0.4));
+  assert.equal(nested.pressure_windows_separated, false);
+  assert.equal(overlap.meta.score_trace.additional_pressure_score_0_10, 0);
+  assert.equal(forecast(overnightThenEvening(25, 22), -1, -1).meta.score_trace.additional_pressure_score_0_10, 1);
 });
 
 test("気温・露点への反応を記録しても気圧予報の数値は変わらない", () => {

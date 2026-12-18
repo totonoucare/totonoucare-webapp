@@ -1,7 +1,7 @@
 "use client";
 import InsightPanel, { useMimoruInsight } from "@/components/mimoru/InsightPanel";
 import { MimoruHeaderSlot } from "@/components/mimoru/MimoruProvider";
-import CareQuestion from "@/components/mimoru/CareQuestion";
+import CareComment from "@/components/mimoru/CareComment";
 // app/radar/page.js
 import { trackFunnel } from "@/lib/funnelClient";
 import { trackJourney } from "@/lib/journeyClient";
@@ -10,7 +10,6 @@ import { TrialWelcomeTrigger } from '@/components/experience/ExperienceProvider'
 
 
 import FoodCombinationCard from "./FoodCombinationCard";
-import CareExplanationDetails from "@/components/mimoru/CareExplanationDetails";
 import { buildCareExplanationTargets, foodExplanationTarget } from "@/lib/radar_v1/careExplanationTargets";
 import DrinkCareCard from "./DrinkCareCard";
 import ForecastEnvironment from "@/components/forecast/ForecastEnvironment";
@@ -163,7 +162,7 @@ function PurchasedCareItemsPanel({ items, renderActionButton }) {
               <div className="line-clamp-2 text-[12px] font-black leading-4 text-slate-800">{item.label}</div>
               <div className="mt-1 text-[12px] font-bold text-slate-400">{item.domain === "eat" ? "取り入れた内容として記録" : "使ったケアとして記録"}</div>
             </div>
-            {renderActionButton(item, { compact: true, withQuestion: false, uncheckedLabel: item.domain === "eat" ? "今日取り入れた" : "今日使った" })}
+            {renderActionButton(item, { compact: true, uncheckedLabel: item.domain === "eat" ? "今日取り入れた" : "今日使った" })}
           </div>
         ))}
       </div>
@@ -1152,11 +1151,12 @@ export default function RadarPage() {
   }, [purchasedShopItems]);
 
 
+  const forecastRevision = forecast?.updated_at || forecast?.created_at || null;
+  const checkInRevision = checkIn?.recorded_at || null;
   const dailyInsight = useMimoruInsight({ kind: "forecast", forecast_id: forecast?.id || null,
-    mode: careSourceMode, symptom_focus: symptomFocus,
-    expected_revision: forecast?.updated_at || forecast?.created_at || null,
-    check_in_revision: checkIn?.recorded_at || null,
-    revision: String(forecast?.updated_at || forecast?.created_at || currentForecastScore || "") },
+    mode: careSourceMode, symptom_focus: symptomFocus, lifestyle_scene: lifestyleScene || "general",
+    expected_revision: forecastRevision, check_in_revision: checkInRevision,
+    revision: String(forecastRevision || currentForecastScore || "") },
     Boolean(showCareExplanation && forecast?.id && careReady
       && (guestId || featureAccess?.personalized_forecast_enabled)));
   const explanationTargets = useMemo(() => buildCareExplanationTargets({ items: displayedCareItems, food, sourceMode: careSourceMode }), [displayedCareItems, food, careSourceMode]);
@@ -1202,29 +1202,49 @@ export default function RadarPage() {
   function careExplanationFor(item) {
     return item ? dailyInsight.data?.item_reasons?.find(row => row.item_key === item.item_key) || null : null;
   }
-  function careReasonFor(item) { return careExplanationFor(item)?.reason || ""; }
   function foodTarget(card, index = null) { return foodExplanationTarget(explanationTargets, card, index); }
   function foodActionFor(card, index) { return displayedCareItems.find(item => item.domain === "eat" && item.meta?.card_key === card.key && item.meta?.order === index + 1); }
+
+  function foodCombinationFor(card, recordLabels = null) {
+    return <FoodCombinationCard card={card} recordLabels={recordLabels}
+      actions={careItemsByKind.get(`food_${card.key || "card"}_item`) || []}
+      targets={safeArray(card.items).map((_, index) => foodTarget(card, index))}
+      renderAction={actionButtonFor} renderComment={careCommentFor}
+      comment={careCommentFor(foodTarget(card), { reason: card.proposal.public_reason })} />;
+  }
 
   function careCardFooterFor(item) {
     if (!item) return null;
     return <div className="mt-3">
-      {careReasonFor(item) ? <p className="text-[12px] font-medium leading-6 text-slate-600" data-mimoru-care-reason>{careReasonFor(item)}</p> : null}
-      <CareExplanationDetails explanation={careExplanationFor(item)} tone="#9A6B20" />
-      <div className="mt-2 flex justify-end">{actionButtonFor(item, { compact: true, withQuestion: false })}</div>
-      {careQuestionFor(item, { showReason: false })}
+      <div className="flex justify-end">{actionButtonFor(item, { compact: true })}</div>
+      {careCommentFor(item)}
     </div>;
   }
 
-  function careQuestionFor(item, { showReason = true } = {}) {
-    if (!item) return null;
-    return <CareQuestion item={item} forecastId={forecast?.id} forecastRevision={forecast?.updated_at || forecast?.created_at || null} targetDate={activeTargetDate} mode={careSourceMode}
-      symptomFocus={symptomFocus} checkInRevision={checkIn?.recorded_at} lifestyleScene={lifestyleScene} reason={showReason ? careReasonFor(item) : ""} />;
+  function careCommentFor(item, { reason, guidance } = {}) {
+    if ((!item && !reason && !guidance) || item?.kind === "owned_care_item") return null;
+    const context = item?.item_key && forecast?.id ? {
+      label: `${activeTargetDate}の「${item.meta?.consumed_name || item.label}」`,
+      request: {
+        kind: "care",
+        forecast_id: forecast.id,
+        target_date: activeTargetDate,
+        mode: careSourceMode,
+        symptom_focus: symptomFocus,
+        lifestyle_scene: lifestyleScene || "general",
+        item_key: item.canonical_key || item.item_key,
+        ...(forecastRevision ? { forecast_revision: forecastRevision } : {}),
+        ...(checkInRevision ? { check_in_revision: checkInRevision } : {}),
+      },
+    } : null;
+    return <CareComment key={`${activeTargetDate}:${item?.item_key || reason}`} context={context}
+      explanation={careExplanationFor(item)} insight={dailyInsight} requestExplanation={() => setShowCareExplanation(true)}
+      fallbackReason={reason || item?.meta?.selection_reason} fallbackGuidance={guidance} />;
   }
 
-  function actionButtonFor(item, { compact = false, stopPropagation = false, uncheckedLabel = "", withQuestion = true, showQuestionReason = true } = {}) {
+  function actionButtonFor(item, { compact = false, stopPropagation = false, uncheckedLabel = "" } = {}) {
     if (!item) return null;
-    const button = <CareActionButton
+    return <div className="shrink-0"><CareActionButton
         checked={currentCareActionKeys.has(item.canonical_key || item.item_key)}
         saving={careActionSavingKey === (item.canonical_key || item.item_key)}
         disabled={!careActionsSchemaReady || !completedCareReady}
@@ -1234,9 +1254,7 @@ export default function RadarPage() {
           if (stopPropagation) event?.stopPropagation?.();
           toggleCareAction(item);
         }}
-      />;
-    if (!withQuestion) return <div className="shrink-0">{button}</div>;
-    return <div className="w-full min-w-0"><div className="flex justify-end">{button}</div>{careQuestionFor(item, { showReason: showQuestionReason })}</div>;
+      /></div>;
   }
 
   useEffect(() => {
@@ -1274,7 +1292,7 @@ export default function RadarPage() {
     dateSelectionDisabled={locating || savingPreset} />;
 
   const lineCareItem = careItemsByKind.get("tsubo_line_care")?.[0];
-  const lineCareExplanation = careExplanationFor(lineCareItem);
+  const pointCareItems = careItemsByKind.get("tsubo_point") || [];
   const carePolicyDetails = (
     <details className={["rounded-[18px] bg-white text-slate-700 ring-1", careTone.ring].join(" ")}>
       <summary className="min-h-11 cursor-pointer px-3.5 py-3 text-[13px] font-bold">
@@ -1585,7 +1603,9 @@ export default function RadarPage() {
                       <IconInfo className="h-4 w-4" />
                       <span className="sr-only">スコアの見方</span>
                     </summary>
-                    <p className="rounded-xl bg-white/85 px-3 py-2 text-xs leading-5 text-slate-700">スコアは気圧の変化と体質から算出しています。</p>
+                    <p className="rounded-xl bg-white/85 px-3 py-2 text-xs leading-5 text-slate-700">
+                      スコアは気圧の変化と体質から算出しています。強い上昇と低下が別々の時間帯にある日は、両方の変化を反映します。
+                    </p>
                   </details>
                 </div>
 
@@ -1667,20 +1687,15 @@ export default function RadarPage() {
                     {movementRecordLabels.length ? <p className="mt-1.5 text-[12px] font-bold leading-5 text-[#674F76]">
                       選定に使った記録　{movementRecordLabels.join("・")}
                     </p> : null}
-                    {lineCareExplanation?.reason || lineCare.reason ? (
-                      <p className="mt-2 text-[12px] leading-5 text-slate-600" data-mimoru-care-reason={lineCareExplanation?.reason ? true : undefined}>
-                        {lineCareExplanation?.reason || lineCare.reason}
-                      </p>
-                    ) : null}
                     <div className="mt-2 text-[14px] font-extrabold leading-6 text-slate-700">
                       {lineCare.label || lineCare.action}
                     </div>
                     <img {...getCareMovementImage(lineCare.id)} alt={`${lineCare.title}の動作図。${lineCare.label || lineCare.action}`} className="mt-3 h-auto w-full rounded-[18px]" loading="lazy" />
                     <p className="mt-2 text-[12px] leading-6 text-slate-500">{lineCare.guidance_note}</p>
-                    <CareExplanationDetails explanation={lineCareExplanation} title="動作の特徴と加減" />
                     <div className="mt-3 flex justify-end">
-                      {actionButtonFor(lineCareItem, { compact: true, showQuestionReason: false })}
+                      {actionButtonFor(lineCareItem, { compact: true })}
                     </div>
+                    {careCommentFor(lineCareItem, { reason: lineCare.selection_reason || lineCare.reason })}
                   </div>
                 ) : null}
 
@@ -1721,9 +1736,6 @@ export default function RadarPage() {
                             選定に使った記録　{movementRecordLabels.join("・")}
                           </p>
                         ) : null}
-                        <div className="mt-2 text-[14px] font-extrabold leading-6 text-slate-700">
-                          {careReasonFor(careItemsByKind.get("tsubo_point")?.[0]) || (!lineCare ? getPointRoleSummary(primaryTsubo) : "")}
-                        </div>
                       </div>
 
                       <svg viewBox="0 0 24 24" fill="none" className="h-7 w-7 shrink-0 text-slate-300" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -1732,7 +1744,7 @@ export default function RadarPage() {
                     </div>
 
                     <div className="mt-3 flex justify-end">
-                      {actionButtonFor(careItemsByKind.get("tsubo_point")?.[0], { stopPropagation: true, showQuestionReason: false })}
+                      {actionButtonFor(pointCareItems[0], { stopPropagation: true })}
                     </div>
 
                     <div className="mt-3 flex flex-wrap gap-2">
@@ -1743,6 +1755,7 @@ export default function RadarPage() {
                         タップでほぐし方
                       </span>
                     </div>
+                    {careCommentFor(pointCareItems[0], { reason: pointCareItems[0]?.detail || getPointRoleSummary(primaryTsubo) })}
                   </div>
                 ) : (
                   <div className="rounded-[22px] bg-[#F6EFF8] px-5 py-5 text-[14px] font-bold leading-6 text-slate-600 ring-1 ring-inset ring-[#E2D6E7]">
@@ -1798,7 +1811,7 @@ export default function RadarPage() {
                             className="relative rounded-[20px] bg-[#F6EFF8] p-4 ring-1 ring-inset ring-[#E2D6E7] transition-all hover:bg-white cursor-pointer"
                             onClick={() => setSelectedPoint(p)}
                           >
-                            <div className="flex items-center gap-3 pr-8">
+                            <div className="flex items-center gap-3">
                               <div
                                 className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-white text-[#7B6588] shadow-sm ring-1 ring-[#E2D6E7]"
                                 title={getTsuboRegionIconLabel(p)}
@@ -1822,17 +1835,15 @@ export default function RadarPage() {
                                   {getTsuboRoleLabel(p, i + 1)}
                                 </div>
                               </div>
-                            </div>
-
-                            <div className="mt-3 flex justify-end pr-8">
-                              {actionButtonFor(careItemsByKind.get("tsubo_point")?.[i + 1], { compact: true, stopPropagation: true })}
-                            </div>
-
-                            <div className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-300">
-                              <svg viewBox="0 0 24 24" fill="none" className="h-6 w-6" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                              <svg viewBox="0 0 24 24" fill="none" className="h-6 w-6 shrink-0 text-slate-300" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                                 <path d="M9 18l6-6-6-6" />
                               </svg>
                             </div>
+
+                            <div className="mt-3 flex justify-end">
+                              {actionButtonFor(pointCareItems[i + 1], { compact: true, stopPropagation: true })}
+                            </div>
+                            {careCommentFor(pointCareItems[i + 1], { reason: pointCareItems[i + 1]?.detail || getPointRoleSummary(p) })}
                           </div>
                         ))}
                       </div>
@@ -1891,7 +1902,7 @@ export default function RadarPage() {
                             </div>
 
                             {card.proposal ? (
-                              <FoodCombinationCard card={card} recordLabels={card === mealCard ? mealRecordLabels : null} actions={careItemsByKind.get(`food_${card.key || "card"}_item`) || []} targets={safeArray(card.items).map((_, index) => foodTarget(card, index))} explanation={careExplanationFor(foodTarget(card))} explanationFor={careExplanationFor} renderAction={actionButtonFor} renderQuestion={careQuestionFor} proposalQuestion={careQuestionFor(foodTarget(card), { showReason: false })} />
+                              foodCombinationFor(card, card === mealCard ? mealRecordLabels : null)
                             ) : safeArray(card.items).length > 0 ? (
                               <div className="mt-3 space-y-2">
                                 {safeArray(card.items).map((item, itemIdx) => {
@@ -1899,7 +1910,11 @@ export default function RadarPage() {
                                   const itemAction = card.key === "caution"
                                     ? null
                                     : foodActionFor(card, itemIdx);
-                                  if (card.key === "drink") return <DrinkCareCard shopMode={selectedIsToday ? "today":"tomorrow"} key={`${card.key}-${item}-${itemIdx}`} label={item} detail={itemDetail || {}} action={itemAction ? actionButtonFor(itemAction, { compact: true, withQuestion: false }) : null} question={careQuestionFor(foodTarget(card, itemIdx), { showReason: false })} explanation={careExplanationFor(foodTarget(card, itemIdx))} />;
+                                  if (card.key === "drink") return (
+                                    <DrinkCareCard key={`${card.key}-${item}-${itemIdx}`} label={item} detail={itemDetail || {}}
+                                      shopMode={careSourceMode} action={actionButtonFor(itemAction, { compact: true })}
+                                      comment={careCommentFor(foodTarget(card, itemIdx), { reason: itemDetail?.public_reason })} />
+                                  );
                                   return (
                                     <div
                                       key={`${card.key}-${item}-${itemIdx}`}
@@ -1922,14 +1937,12 @@ export default function RadarPage() {
                                             <span>{item}</span>
                                           )}
                                         </div>
-                                        {itemAction ? actionButtonFor(itemAction, { compact: true, withQuestion: false }) : null}
+                                        {actionButtonFor(itemAction, { compact: true })}
                                       </div>
-                                      {careReasonFor(foodTarget(card, itemIdx)) ? <p className="mt-2 text-[12px] font-medium leading-6 text-slate-600" data-mimoru-care-reason>{careReasonFor(foodTarget(card, itemIdx))}</p> : null}
                                       {itemDetail?.record_semantics === "ingredients_or_eating_pattern" ? <p className="mt-2 text-[12px] font-medium leading-5 text-slate-500">食材や食べ方を取り入れたら「やってみた」。料理は一例です。</p> : null}
                                       {itemDetail?.how_to ? <p className="mt-2 text-[12px] font-medium leading-6 text-slate-600">{itemDetail.how_to}</p> : null}
                                       {itemDetail?.caffeine_label ? <span className="mt-2 inline-flex rounded-full bg-white/85 px-2.5 py-1 text-[10px] font-bold text-slate-500 ring-1 ring-[#EEDFC7]">{itemDetail.caffeine_label}</span> : null}
-                                      <CareExplanationDetails explanation={careExplanationFor(foodTarget(card, itemIdx))} tone="#9A6B20" />
-                                      {careQuestionFor(foodTarget(card, itemIdx), { showReason: false })}
+                                      {careCommentFor(foodTarget(card, itemIdx), { reason: itemDetail?.public_reason })}
                                     </div>
                                   );
                                 })}
@@ -1962,9 +1975,9 @@ export default function RadarPage() {
                           >
                             <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                               <span className="min-w-0 flex-1 basis-[8em] leading-5">{x}</span>
-                              {actionButtonFor(careItemsByKind.get("food_example_item")?.[idx], { compact: true, withQuestion: false })}
+                              {actionButtonFor(careItemsByKind.get("food_example_item")?.[idx], { compact: true })}
                             </div>
-                            {careQuestionFor(careItemsByKind.get("food_example_item")?.[idx])}
+                            {careCommentFor(careItemsByKind.get("food_example_item")?.[idx])}
                           </div>
                         ))}
                       </div>
@@ -1972,9 +1985,7 @@ export default function RadarPage() {
                   ) : null}
 
                   {!hasFoodActionCards && foodExamples.length === 0 ? (
-                    <div className="mt-3 flex justify-end">
-                      {actionButtonFor(careItemsByKind.get("food_plan")?.[0], { compact: true })}
-                    </div>
+                    careCardFooterFor(careItemsByKind.get("food_plan")?.[0])
                   ) : null}
 
                   <div className="mt-3">{carePolicyDetails}</div>
@@ -2042,14 +2053,16 @@ export default function RadarPage() {
                                   <div className="text-[12px] font-black text-[#A56C18]">{card.label}</div>
                                   {card.body ? <div className="mt-1 text-[14px] font-bold leading-5 text-slate-600">{card.body}</div> : null}
                                   {card.proposal ? (
-                              <FoodCombinationCard card={card} actions={careItemsByKind.get(`food_${card.key || "card"}_item`) || []} targets={safeArray(card.items).map((_, index) => foodTarget(card, index))} explanation={careExplanationFor(foodTarget(card))} explanationFor={careExplanationFor} renderAction={actionButtonFor} renderQuestion={careQuestionFor} proposalQuestion={careQuestionFor(foodTarget(card), { showReason: false })} />
-                            ) : safeArray(card.items).length > 0 ? (
+                                    foodCombinationFor(card)
+                                  ) : safeArray(card.items).length > 0 ? (
                                     <div className="mt-2 space-y-2">
                                       {safeArray(card.items).map((item, itemIndex) => {
                                         const itemDetail = safeArray(card.item_details)?.[itemIndex] || null;
                                         const itemAction = card.key === "caution" ? null : foodActionFor(card, itemIndex);
                                         if (card.key === "drink") {
-                                          return <DrinkCareCard shopMode={selectedIsToday ? "today":"tomorrow"} key={`${card.key}-${itemIndex}`} label={item} detail={itemDetail || {}} action={itemAction ? actionButtonFor(itemAction, { compact: true, withQuestion: false }) : null} question={careQuestionFor(foodTarget(card, itemIndex), { showReason: false })} explanation={careExplanationFor(foodTarget(card, itemIndex))} />;
+                                          return <DrinkCareCard key={`${card.key}-${itemIndex}`} label={item} detail={itemDetail || {}}
+                                            shopMode={careSourceMode} action={actionButtonFor(itemAction, { compact: true })}
+                                            comment={careCommentFor(foodTarget(card, itemIndex), { reason: itemDetail?.public_reason })} />;
                                         }
                                         return (
                                           <div key={`${card.key}-${itemIndex}`} className="rounded-[14px] bg-[#FFF5E6] px-3 py-2 text-[12px] font-extrabold text-slate-700 ring-1 ring-[#F1E5D1]">
@@ -2070,14 +2083,12 @@ export default function RadarPage() {
                                                   <span>{item}</span>
                                                 )}
                                               </div>
-                                              {itemAction ? actionButtonFor(itemAction, { compact: true, withQuestion: false }) : null}
+                                              {actionButtonFor(itemAction, { compact: true })}
                                             </div>
-                                            {careReasonFor(foodTarget(card, itemIndex)) ? <p className="mt-2 text-[12px] font-medium leading-6 text-slate-600" data-mimoru-care-reason>{careReasonFor(foodTarget(card, itemIndex))}</p> : null}
-                                      {itemDetail?.record_semantics === "ingredients_or_eating_pattern" ? <p className="mt-2 text-[12px] font-medium leading-5 text-slate-500">食材や食べ方を取り入れたら「やってみた」。料理は一例です。</p> : null}
-                                      {itemDetail?.how_to ? <p className="mt-2 text-[12px] font-medium leading-6 text-slate-600">{itemDetail.how_to}</p> : null}
-                                      {itemDetail?.caffeine_label ? <span className="mt-2 inline-flex rounded-full bg-white/85 px-2.5 py-1 text-[10px] font-bold text-slate-500 ring-1 ring-[#EEDFC7]">{itemDetail.caffeine_label}</span> : null}
-                                      <CareExplanationDetails explanation={careExplanationFor(foodTarget(card, itemIndex))} tone="#9A6B20" />
-                                      {careQuestionFor(foodTarget(card, itemIndex), { showReason: false })}
+                                            {itemDetail?.record_semantics === "ingredients_or_eating_pattern" ? <p className="mt-2 text-[12px] font-medium leading-5 text-slate-500">食材や食べ方を取り入れたら「やってみた」。料理は一例です。</p> : null}
+                                            {itemDetail?.how_to ? <p className="mt-2 text-[12px] font-medium leading-6 text-slate-600">{itemDetail.how_to}</p> : null}
+                                            {itemDetail?.caffeine_label ? <span className="mt-2 inline-flex rounded-full bg-white/85 px-2.5 py-1 text-[10px] font-bold text-slate-500 ring-1 ring-[#EEDFC7]">{itemDetail.caffeine_label}</span> : null}
+                                            {careCommentFor(foodTarget(card, itemIndex), { reason: itemDetail?.public_reason })}
                                           </div>
                                         );
                                       })}
@@ -2193,7 +2204,7 @@ export default function RadarPage() {
           point={selectedPoint}
           warming={pointWarming}
           onTools={() => router.push(buildCareNaviUrl("point", selectedPoint))}
-          explanation={careExplanationFor(careItemsByKind.get("tsubo_point")?.find(item => item.meta?.point_code === selectedPoint.code))}
+          explanation={careExplanationFor(pointCareItems.find(item => item.meta?.point_code === selectedPoint.code))}
           reasonLoading={dailyInsight.loading && !dailyInsight.data}
           onClose={() => setSelectedPoint(null)}
         />

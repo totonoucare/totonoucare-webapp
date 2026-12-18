@@ -65,7 +65,6 @@ export default function MimoruProvider({ children }) {
 function MimoruSession({ userId, guestId, children }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const [inlineId, setInlineId] = useState(null);
   const [selected, setSelected] = useState(null);
   const [initialPrompt, setInitialPrompt] = useState("");
   const [viewport, setViewport] = useState(null);
@@ -86,6 +85,7 @@ function MimoruSession({ userId, guestId, children }) {
   const restoreContext = useCallback(value => { if (restoreAllowed.current && value) setSelected(value); restoreAllowed.current = false; }, []);
   const panelRef = useRef(null);
   const launcherRef = useRef(null);
+  const returnFocusRef = useRef(null);
   // Scoped to this signed-in session; auth changes remount MimoruSession.
   const insightCache = useRef(new Map());
   const aliveRef = useRef(true);
@@ -106,17 +106,17 @@ function MimoruSession({ userId, guestId, children }) {
   const openChat = useCallback((options = {}) => {
     if (!userId) { if (guestId) window.location.assign(temporarySignupHref()); return; }
     if (options.context !== undefined) { restoreAllowed.current = false; setSelected(options.context); }
-    if (options.prompt) setInitialPrompt(options.prompt);
-    setInlineId(options.inlineId || null);
+    setInitialPrompt(options.prompt || "");
+    returnFocusRef.current = options.trigger || launcherRef.current;
     setOpen(true);
-    trackJourney("chat_open", { position: options.inlineId ? "care_inline" : "chat_bubble" });
+    trackJourney("chat_open", { position: options.context?.request?.kind === "care" ? "care_inline" : "chat_bubble" });
   }, [userId, guestId]);
-  const releaseInline = useCallback(id => setInlineId(current => current === id ? null : current), []);
   const closeChat = useCallback(() => {
-    setOpen(false); setInlineId(null);
-    requestAnimationFrame(() => launcherRef.current?.focus());
+    setOpen(false);
+    const trigger = returnFocusRef.current;
+    returnFocusRef.current = null;
+    requestAnimationFrame(() => (trigger?.isConnected ? trigger : launcherRef.current)?.focus({ preventScroll: true }));
   }, []);
-  useEffect(() => { if (open && inlineId) setInlineId(null); }, [pathname]); // Keep conversation while its source page changes.
   useEffect(() => {
     const update = () => {
       const v = window.visualViewport;
@@ -133,7 +133,7 @@ function MimoruSession({ userId, guestId, children }) {
       window.removeEventListener("resize", update);
     };
   }, []);
-  const floating = Boolean(userId && open && !inlineId);
+  const floating = Boolean(userId && open);
   useEffect(() => {
     if (!floating) return;
     const previousOverflow = document.body.style.overflow;
@@ -153,8 +153,8 @@ function MimoruSession({ userId, guestId, children }) {
   }, [floating, closeChat]);
   const visible = (userId || guestId) && !/^\/(login|signup|auth|check\/run|checkout|expert)(\/|$)/.test(pathname);
   const panelHeight = viewport ? Math.min(700, Math.max(160, viewport.height - 28)) : 600;
-  const value = { userId: userId || guestId, guest: !userId && Boolean(guestId), open, inlineId, selected, chat, fetchData, insightCache: insightCache.current, openChat, closeChat, viewportHeight: viewport?.height,
-    releaseInline, setLauncherClearance, setLauncherHost, expandChat: () => setInlineId(null), clearContext: () => { restoreAllowed.current = false; setSelected(null); } };
+  const value = { userId: userId || guestId, guest: !userId && Boolean(guestId), selected, fetchData, insightCache: insightCache.current, openChat,
+    setLauncherClearance, setLauncherHost, clearContext: () => { restoreAllowed.current = false; setSelected(null); } };
   const launcher = visible && (!open || launcherHost) ? (
     <button ref={launcherRef} type="button" onClick={() => openChat()}
       aria-label="ミモルに聞く" aria-haspopup="dialog"
@@ -181,13 +181,12 @@ function MimoruSession({ userId, guestId, children }) {
     </> : null}
   </Context.Provider>;
 }
-function ChatHeader({ onClose, inline = false, onExpand }) {
+function ChatHeader({ onClose }) {
   return <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[#DCE8DD] bg-white px-3 py-2">
     <div className="flex min-w-0 items-center gap-1.5"><GuideBotAvatar mood="listening" className="h-10 w-10 shrink-0" />
-      <div><div id={inline ? undefined : "mimoru-title"} className="text-[15px] font-black text-[#24564C]">ミモル</div>
+      <div><div id="mimoru-title" className="text-[15px] font-black text-[#24564C]">ミモル</div>
         <div className="text-[10px] font-bold text-slate-500">体質や毎日のケアについて</div></div></div>
-    <div className="flex items-center gap-2">{onExpand ? <button type="button" onClick={onExpand} className="min-h-10 px-2 text-[12px] font-bold text-[#2F816E]">大きく開く</button> : null}
-      <button data-chat-close type="button" aria-label="質問を閉じる" onClick={onClose} className="grid h-10 w-10 place-items-center rounded-full text-xl text-slate-500 hover:bg-[#EAF7F1]">×</button></div>
+    <button data-chat-close type="button" aria-label="質問を閉じる" onClick={onClose} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-xl text-slate-500 hover:bg-[#EAF7F1]">×</button>
   </header>;
 }
 function ChatTarget() {
@@ -195,14 +194,5 @@ function ChatTarget() {
   return m.selected ? <div className="flex shrink-0 items-start justify-between gap-2 border-b border-[#DCE8DD] bg-[#EAF7F1] px-3 py-2 text-[11px] font-bold leading-5 text-[#24564C]">
     <span>{m.selected.label}</span><button type="button" onClick={m.clearContext} className="shrink-0 underline underline-offset-2">対象を外す</button>
   </div> : null;
-}
-export function InlineMimoruChat({ id }) {
-  const m = useMimoru();
-  useEffect(() => () => m?.releaseInline(id), [id, m?.releaseInline]);
-  if (!m?.open || m.inlineId !== id) return null;
-  return <section aria-label="このケアについてミモルに質問" className="mt-3 flex h-[440px] w-full min-w-0 flex-col overflow-hidden rounded-[22px] bg-[#F7FAF6] text-left ring-1 ring-[#CFE7DE]"
-    style={{ height: Math.min(440, Math.max(160, (m.viewportHeight || 468) - 28)) }} onClick={e => e.stopPropagation()}>
-    <ChatHeader inline onClose={m.closeChat} onExpand={m.expandChat} /><ChatTarget /><LiveSupportView chat={m.chat} inline />
-  </section>;
 }
 

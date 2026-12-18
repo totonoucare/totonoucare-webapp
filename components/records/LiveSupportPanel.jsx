@@ -446,7 +446,7 @@ export function useLiveSupport({ active, authedFetch, initialPrompt = "", onCons
     setConsultationStatusEditing, setFeedbackByRequest, setNegativeReasonFor };
 }
 
-export function LiveSupportView({ chat, inline = false }) {
+export function LiveSupportView({ chat }) {
   const { loading, access, consent, consentSaving, starter, messages, input, sending, error,
     suggestions, followUp, replyToFollowUp, consultationStatus, consultationStatusSaving, consultationStatusEditing,
     feedbackByRequest, negativeReasonFor, chatScrollRef, inputRef, urgentMessage, pendingFollowUp, routinePromptsVisible,
@@ -488,7 +488,7 @@ export function LiveSupportView({ chat, inline = false }) {
     {consent?.active && access?.consult_enabled ? <div className="shrink-0 border-t border-[#DCE8DD] bg-white p-2">
       {replyToFollowUp?.question ? <div className="mb-1 flex items-start justify-between gap-2 px-2 text-[11px] leading-5 text-[#A56C18]"><span>この確認への回答：{replyToFollowUp.question}</span><button type="button" onClick={detachFollowUp} className="shrink-0 underline">外す</button></div> : null}
       <div className="flex items-end gap-2 rounded-[20px] bg-[#F2F7F1] p-2 ring-1 ring-[#DCE8DD]">
-        <textarea ref={inputRef} value={input} onChange={handleInputChange} rows={inline ? 2 : 2} maxLength={1200}
+        <textarea ref={inputRef} value={input} onChange={handleInputChange} rows={2} maxLength={1200}
           aria-label="ミモルへのメッセージ" placeholder={urgentMessage ? "安全を確保できたことなどを伝えてください" : "気になることを、そのままどうぞ"}
           className="max-h-28 min-h-12 min-w-0 flex-1 resize-none bg-transparent px-1 py-1 text-[16px] leading-6 text-slate-700 outline-none" />
         <button type="button" aria-label="メッセージを送る" disabled={!input.trim() || sending} onClick={() => sendMessage()}
