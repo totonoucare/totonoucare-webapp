@@ -12,7 +12,7 @@ const reserves = {
   large: "活動に使える力にゆとりがあり、負担があっても動き続けやすい傾向です。",
 };
 
-export default function ConstitutionTypeOverview({ coreCode }) {
+export default function ConstitutionTypeOverview({ coreCode, notes }) {
   const code = Object.hasOwn(CORE_LABELS, coreCode) ? coreCode : "brake_batt_standard";
   const [reaction, reserve] = code.split("_batt_");
   const core = CORE_LABELS[code];
@@ -28,11 +28,11 @@ export default function ConstitutionTypeOverview({ coreCode }) {
       <dl className="grid gap-3 min-[380px]:grid-cols-2 min-[380px]:gap-4" aria-label="体質タイプの2つの軸">
         <div className="border-l-2 border-[#9DCCBA] pl-3">
           <dt className="text-[12px] font-black text-[#24564C]">外からの刺激への反応</dt>
-          <dd className="mt-1 text-[12px] leading-[1.75] text-slate-600">{reactions[reaction]}</dd>
+          <dd className="mt-1 text-[12px] leading-[1.75] text-slate-600">{notes?.reactionNote || reactions[reaction]}</dd>
         </div>
         <div className="border-l-2 border-[#D5B66F] pl-3">
           <dt className="text-[12px] font-black text-[#24564C]">体力</dt>
-          <dd className="mt-1 text-[12px] leading-[1.75] text-slate-600">{reserves[reserve]}</dd>
+          <dd className="mt-1 text-[12px] leading-[1.75] text-slate-600">{notes?.reserveNote || reserves[reserve]}</dd>
         </div>
       </dl>
     </div>

@@ -61,8 +61,39 @@ export default function ConstitutionPlan({ plan, scores, targetScores, createdAt
   const nextCheck = recheckDate(createdAt);
   return (
     <div className="space-y-6">
-      <section aria-labelledby="constitution-plan-title">
-        <h3 id="constitution-plan-title" className="text-lg font-black text-slate-900">次に目指すバランス</h3>
+      <section aria-labelledby="constitution-approach-title">
+        <h3 id="constitution-approach-title" className="text-lg font-black text-slate-900">{plan.reading?.title || "あなたの体質に合う整え方"}</h3>
+        <p className="mt-2 text-sm leading-6 text-slate-700">{plan.reason}</p>
+      </section>
+
+      <div className="space-y-4" data-mimoru-care-connections>
+        {food && (
+          <section className="rounded-[20px] bg-[#FBF6E9] p-4 text-[#56421E]">
+            <p className="text-xs font-bold">食べるケア</p>
+            <h3 className="mt-1 font-bold">{food.meal_example}</h3>
+            <p className="mt-2 text-sm leading-6">{food.preparation}</p>
+            {food.linked_reason && <p className="mt-3 border-t border-[#EADDBF] pt-3 text-[13px] leading-6">{food.public_reason}</p>}
+            <details className="mt-2 text-sm">
+              <summary className="cursor-pointer font-bold">{food.linked_reason ? "食材の組み合わせについて" : "この組み合わせを選んだ理由"}</summary>
+              {!food.linked_reason && <p className="mt-2 leading-6">{food.public_reason}</p>}
+              {food.theory_details?.slice(-1).map(item => <p key={item.label} className="mt-1 leading-6">{item.text}</p>)}
+            </details>
+          </section>
+        )}
+        {children}
+      </div>
+
+      {plan.tracking.length > 0 && (
+        <section className="rounded-[20px] bg-[#F5F9F6] p-4" aria-labelledby="constitution-tracking-title">
+          <h3 id="constitution-tracking-title" className="text-sm font-black text-[#2B5649]">次のチェックで振り返ること</h3>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6 text-slate-700">
+            {plan.tracking.map(item => <li key={item.key}>{item.experience}は減ったか</li>)}
+          </ul>
+        </section>
+      )}
+
+      <details className="rounded-2xl border border-[#DBEAE1] px-4 py-3">
+        <summary className="cursor-pointer text-sm font-bold text-[#26594D]">次のチェックの目安を図で見る</summary>
         <p className="mt-2 text-sm font-bold leading-6 text-[#275648]">{plan.title}</p>
         <div className="mt-3">
           <ConstitutionMaterialChart scores={scores} highlighted={plan.focus}
@@ -78,42 +109,11 @@ export default function ConstitutionPlan({ plan, scores, targetScores, createdAt
             </dl>
           )}
         </div>
-      </section>
-
-      {plan.tracking.length > 0 && (
-        <section className="rounded-[20px] bg-[#F5F9F6] p-4" aria-labelledby="constitution-tracking-title">
-          <h3 id="constitution-tracking-title" className="text-sm font-black text-[#2B5649]">生活の中で見る変化</h3>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6 text-slate-700">
-            {plan.tracking.map(item => <li key={item.key}>{item.experience}{targetScores ? "が減る" : "の頻度"}</li>)}
-          </ul>
-        </section>
-      )}
-
-      <section aria-labelledby="constitution-approach-title">
-        <h3 id="constitution-approach-title" className="text-lg font-black text-slate-900">あなたの体質に合う整え方</h3>
-        <p className="mt-2 text-sm leading-6 text-slate-700">{plan.reason}</p>
-      </section>
-
-      <div className="space-y-4" data-mimoru-care-connections>
-        {food && (
-          <section className="rounded-[20px] bg-[#FBF6E9] p-4 text-[#56421E]">
-            <p className="text-xs font-bold">食べるケア</p>
-            <h3 className="mt-1 font-bold">{food.meal_example}</h3>
-            <p className="mt-2 text-sm leading-6">{food.preparation}</p>
-            <details className="mt-2 text-sm">
-              <summary className="cursor-pointer font-bold">この組み合わせを選んだ理由</summary>
-              <p className="mt-2 leading-6">{food.public_reason}</p>
-              {food.theory_details?.slice(-1).map(item => <p key={item.label} className="mt-1 leading-6">{item.text}</p>)}
-            </details>
-          </section>
-        )}
-        {children}
-      </div>
+      </details>
 
       <section className="border-t border-[#DFEBE3] pt-4" aria-labelledby="constitution-recheck-title">
         <h3 id="constitution-recheck-title" className="font-black text-slate-900">次の体質チェック</h3>
         {nextCheck && <p className="mt-1 text-sm font-bold text-[#31574C]">{nextCheck}ごろ</p>}
-        {plan.tracking.length > 0 && <p className="mt-1 text-sm leading-6 text-slate-600">次は、{plan.tracking.map(item => item.name).join("・")}の変化を見ていきます。</p>}
         <Link href="/check/run" className="mt-2 inline-flex min-h-11 items-center rounded-xl border border-[#CCDCD3] px-3 text-sm font-bold text-[#24564C]">もう一度体質をチェックする</Link>
       </section>
     </div>

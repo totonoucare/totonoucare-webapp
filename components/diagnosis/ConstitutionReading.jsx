@@ -5,6 +5,13 @@ import { GuideBotAvatar } from "@/components/illust/home/HeroGuideBot";
 // not an estimate for any organ, including those we did not ask about.
 const POSITIONS = [[150, 26], [233, 85], [202, 174], [98, 174], [67, 85]];
 
+const MATERIAL_LINKS = {
+  qi_deficiency: "脾が食事から活動の力をつくる働き",
+  fluid_damp: "脾が水分を運ぶ働き",
+  qi_stagnation: "肝が気の巡りを支える働き",
+  blood_deficiency: "肝が血を蓄え、目を養う働き",
+};
+
 function FunctionMap({ names }) {
   return (
     <svg viewBox="0 0 300 222" className="mx-auto block w-full max-w-[320px] font-bold"
@@ -32,28 +39,47 @@ function FunctionMap({ names }) {
   );
 }
 
-export default function ConstitutionReading({ reading, onCare }) {
-  if (!reading) return null;
-  const names = reading.names;
+export default function ConstitutionReading({ reading, onCare, children }) {
+  if (!reading) return children;
+  const { names, materialLabels } = reading;
   return (
-    <section aria-labelledby="reading-title">
-      <h3 id="reading-title" className="text-base font-black text-slate-900">
-        {names.length ? "五臓から見る、あなたの体質" : "体の使い方のヒント"}
-      </h3>
-      {names.length > 0 && (
-        <div className="mt-3 rounded-[24px] bg-[#F5FAF7] px-3 py-3.5 ring-1 ring-[#DFEBE3]">
-          <p className="mb-1 text-center text-sm font-bold text-[#24564C]">今回の注目は「{names.join("」と「")}」</p>
-          <FunctionMap names={names} />
-          <p className="px-1.5 text-xs leading-5 text-slate-600">五臓は東洋医学で体の働きを表す言葉です。色のついた部分が今回のポイントです。</p>
+    <section aria-labelledby="reading-title" className="space-y-4">
+      <div className="rounded-[22px] bg-[#F4F9F6] p-4 ring-1 ring-[#DBEAE1]">
+        <div className="flex items-center gap-2.5">
+          <GuideBotAvatar mood="insight" className="h-10 w-10 shrink-0" />
+          <h3 id="reading-title" className="text-base font-black leading-6 text-[#1B473F]">{reading.title}</h3>
         </div>
-      )}
-      <div className="mt-4 flex items-center gap-2">
-        <GuideBotAvatar mood="insight" className="h-10 w-10 shrink-0" />
-        <h4 className="text-[15px] font-black leading-6 text-[#24564C]">{reading.title}</h4>
+        <p className="mt-3 text-sm leading-6 text-[#264D42]">{reading.text}</p>
+        {names.length > 0 && (
+          <details className="group mt-3 border-t border-[#D7E7DE]">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 pt-3 text-xs font-bold text-[#28594E] [&::-webkit-details-marker]:hidden">
+              <span className="flex shrink-0 gap-1">
+                {names.map(name => <span key={name} className="grid h-7 w-7 place-items-center rounded-full text-sm text-white"
+                  style={{ backgroundColor: FIVE_FUNCTIONS.find(item => item.name === name).color }}>{name}</span>)}
+              </span>
+              <span className="grow leading-5">{materialLabels.length ? materialLabels.join("・") + "との関係" : "五臓の働きを見る"}</span>
+              <span aria-hidden="true" className="text-base group-open:rotate-180">⌄</span>
+            </summary>
+            <div className="mt-3">
+              <FunctionMap names={names} />
+              {reading.materials.length > 0 && (
+                <dl className="mt-2 space-y-2 text-xs leading-5 text-[#264D42]">
+                  {reading.materials.map((key, i) => (
+                    <div key={key} className="flex gap-3">
+                      <dt className="shrink-0 font-bold">{materialLabels[i]}</dt>
+                      <dd>{MATERIAL_LINKS[key]}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+              <p className="mt-2 text-xs leading-5 text-slate-600">五臓は東洋医学で体の働きを表す言葉です。色のついた部分が今回のポイントです。</p>
+            </div>
+          </details>
+        )}
       </div>
-      <p className="mt-2 text-sm leading-6 text-[#264D42]">{reading.text}</p>
+      {children}
       {reading.movement && <button type="button" onClick={onCare}
-        className="mt-3 min-h-11 w-full rounded-2xl bg-[#E9F5F0] px-3 py-2 text-sm font-bold text-[#21634F]">
+        className="min-h-11 w-full rounded-2xl bg-[#E9F5F0] px-3 py-2 text-sm font-bold text-[#21634F]">
         この回答に合うケアを見る <span aria-hidden="true">→</span>
       </button>}
     </section>

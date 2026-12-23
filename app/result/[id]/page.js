@@ -744,7 +744,7 @@ function ResultPage({ params }) {
                 ) : null}
               </div>
 
-              <ConstitutionTypeOverview coreCode={computed?.core_code} />
+              <ConstitutionTypeOverview coreCode={computed?.core_code} notes={plan.typeNotes} />
 
             </div>
           </div>
@@ -765,12 +765,26 @@ function ResultPage({ params }) {
           {tab === "overview" ? (
             <>
               <Card>
-                <CardHeader icon={<IconAnalysis />} title="見立ての要点" sub="整えポイント・張りやすい場所" />
+                <CardHeader icon={<IconAnalysis />} title="あなたの体質を読み解く" />
                 
                 {/* ★ 概要タブ：SoftPanelの入れ子を廃止し、フラットで広々とした構成へ */}
                 <div className="px-5 sm:px-6 pb-8 pt-6 space-y-8">
                   
-                  <ConstitutionReading reading={plan.reading} onCare={() => changeTab("care", "constitution-approach-title")} />
+                  <ConstitutionReading reading={plan.reading} onCare={() => changeTab("care", "constitution-approach-title")}>
+                    {resultInsight.available && (
+                      <details open={!plan.reading} className="text-sm text-[#28594E]">
+                        <summary className="cursor-pointer py-2 font-bold">ミモルの解説</summary>
+                        <InsightPanel insight={resultInsight} title={recentSymptoms ? "回答と体質のつながり" : `${symptomLabel}と体質の見立て`} context={insightQuestionContext} />
+                      </details>
+                    )}
+                    {resultFinding && (
+                      <details className="border-l-2 border-[#A9CDBF] pl-3" open={!plan.reading}>
+                        <summary className="cursor-pointer py-1 text-sm font-bold leading-6 text-[#24564C]">{resultFinding.title}</summary>
+                        <p className="mt-2 text-xs font-bold leading-6 text-[#567567]">{resultFinding.evidence}</p>
+                        <p className="mt-2 text-sm leading-7 text-slate-700">{resultFinding.body}</p>
+                      </details>
+                    )}
+                  </ConstitutionReading>
                   <div>
                     <div className="flex items-center gap-2.5 mb-4">
                       <IconMemo className="h-5 w-5 text-amber-600" />
@@ -779,8 +793,8 @@ function ResultPage({ params }) {
                     <ConstitutionMaterialBars scores={computed.material_scores} previous={event?.previous_check?.scores} />
                     <ConstitutionReview previous={event?.previous_check} scores={computed.material_scores} />
                     {subLabels?.length ? (
-                      <div className="space-y-3">
-                        <h4 className="font-black text-slate-900">特に目立つ傾向</h4>
+                      <details className="space-y-3">
+                        <summary className="cursor-pointer py-2 text-sm font-bold text-[#26594D]">気になる傾向を詳しく見る</summary>
                         {subLabels.map((s) => (
                           <div key={s.code || s.title} className="rounded-[24px] bg-slate-50 ring-1 ring-slate-100 p-5">
                             <div className="flex gap-4 items-start">
@@ -795,29 +809,13 @@ function ResultPage({ params }) {
                             </div>
                           </div>
                         ))}
-                      </div>
-                    ) : (
-                      <div className="text-[13px] font-bold text-slate-500">良好なバランスです。</div>
-                    )}
+                      </details>
+                    ) : null}
                   </div>
 
-                  {resultFinding ? (
-                    <details className="border-l-2 border-[#A9CDBF] pl-4" open={!plan.reading}>
-                      <summary className="cursor-pointer text-[16px] font-black leading-snug text-[#24564C]">{resultFinding.title}</summary>
-                      <p className="mt-2 text-xs font-bold leading-6 text-[#567567]">{resultFinding.evidence}</p>
-                      <p className="mt-2 text-sm leading-7 text-slate-700">{resultFinding.body}</p>
-                    </details>
-                  ) : null}
-
-                  <div className="h-px w-full bg-slate-100" />
-
-                  <InsightPanel insight={resultInsight} title={recentSymptoms ? "回答と体質のつながり" : `${symptomLabel}と体質のつながり`} context={insightQuestionContext} />
-
-                  <div className="h-px w-full bg-slate-100" />
-
                   {recentSymptoms && recentSymptoms[0] !== "none" ? (
-                    <section aria-label="チェックで選んだ不調">
-                      <h3 className="mb-2 text-base font-black text-slate-900">チェックで選んだ不調</h3>
+                    <details aria-label="チェックで選んだ不調">
+                      <summary className="mb-2 cursor-pointer py-2 text-sm font-bold text-[#26594D]">チェックで選んだ不調</summary>
                       <dl className="divide-y divide-[#E3EDE6] rounded-[18px] bg-[#F5F9F6] px-4">
                         {selectedSymptomGroups(recentSymptoms).map(group => (
                           <div key={group.key} className="py-2.5">
@@ -828,7 +826,7 @@ function ResultPage({ params }) {
                           </div>
                         ))}
                       </dl>
-                    </section>
+                    </details>
                   ) : null}
 
                   {/* 体のラインは体質判定と分離し、結果後に任意登録する。 */}
@@ -1036,7 +1034,7 @@ function ResultPage({ params }) {
           {tab === "care" ? (
             <>
               <Card>
-                <CardHeader icon={<IconCompass />} title="整え方" sub="次に目指すバランスと、体質に合うケア" />
+                <CardHeader icon={<IconCompass />} title="整え方" sub="体質に合うケアと、次に確かめたい変化" />
                 <div className="space-y-6 px-5 pb-8 pt-6 sm:px-6">
                   <InsightPanel insight={resultInsight} part="care" statusOnly />
                   <ConstitutionPlan plan={plan} scores={computed.material_scores} targetScores={targetScores}

@@ -101,3 +101,66 @@ test("fatigue reuses movement response and only describes reported experiences",
   assert.equal(result({ ...answers, movement_response: "more_tired" }).care.id, "line-spleen-st-abdominal-breath");
   assert.equal(result({ ...answers, movement_response: "varies" }).plan.reading.movement, undefined);
 });
+
+test("same hedgehog scores, distinct explanations grounded in actual ingredients and movements", async () => {
+  const { buildMimoruProfileContext } = await load("lib/mimoru/explanationContext.js");
+  const { buildResultCareExplanationInput } = await load("lib/mimoru/careExplanationInput.js");
+  const reasons = new Set();
+  let previous;
+  for (const scene of ["tension", "meal", "cold"]) {
+    const answers = fixture(["digestion_bloating"], {
+      recovery_lag: "often", body_heaviness: "often", cold_pattern: "often",
+      qi_obstruction: "sometimes", stress_variability: "sometimes",
+      movement_response: "more_tired", digestive_scene: scene,
+    });
+    const { computed, plan, care, food } = result(answers);
+    assert.equal(computed.core_code, "brake_batt_small");
+    if (previous) assert.deepEqual(computed, previous);
+    previous = computed;
+    assert.match(plan.typeNotes.reactionNote, /水分の滞り/);
+    assert.match(plan.typeNotes.reserveNote, /気の不足/);
+    assert.match(food.public_reason, /「脾」/);
+    assert.match(care.short_reason, /「脾」/);
+    assert.equal(food.linked_reason, true);
+    assert.ok(food.selection_basis.evidence.some(row => row.matched_foods.some(item =>
+      food.public_reason.includes(item.name) && item.functions.some(key => plan.reading.food.includes(key)))));
+    reasons.add(food.public_reason);
+    const context = buildMimoruProfileContext(computed, plan).constitution_plan;
+    assert.deepEqual(context.reading.functions, scene === "tension" ? ["肝", "脾"] : ["脾"]);
+    assert.deepEqual(context.reading.related_tendencies, plan.reading.materialLabels);
+    assert.equal(context.selected_scene, plan.reading.evidence);
+    assert.equal(buildResultCareExplanationInput(care).selection_evidence.movement_reason, care.short_reason);
+    assert.ok(!JSON.stringify(context).includes("recent_symptoms"));
+  }
+  assert.equal(reasons.size, 3);
+});
+
+test("unrelated patterns, unknown scenes and physical-only answers never imply organ findings", async () => {
+  const { explainMeal } = await load("lib/diagnosis/v2/careRationale.js");
+  const answers = fixture(["neck_tight"], { shoulder_scene: "hands", stress_variability: "often", qi_obstruction: "often" });
+  const { plan, care } = result(answers);
+  assert.equal(plan.reading.names.length, 0);
+  assert.deepEqual(plan.reading.materials, []);
+  assert.doesNotMatch(care.short_reason, /「[肝心脾肺腎]」/);
+  assert.match(plan.typeNotes.reactionNote, /アクセル/);
+  const base = fixture(["digestion_bloating"], { digestive_scene: "cold" });
+  assert.equal(explainMeal(result(base).plan.reading, [{ matched_foods: [{ name: "大根", functions: ["理気"] }] }]), null);
+  const none = fixture(["none"]);
+  assert.equal(result(none).plan.reading, null);
+  const noStress = result(fixture(["digestion_bloating"], {
+    digestive_scene: "tension", stress_variability: "never", qi_obstruction: "never",
+  }));
+  assert.ok(!noStress.plan.reading.materials.includes("qi_stagnation"));
+  assert.doesNotMatch(noStress.plan.reading.text, /気の滞り/);
+});
+
+test("fatigue with eye strain is distinct from an explicit digestive trigger", () => {
+  const visual = fixture(["fatigue_after_rest"], {
+    postmeal_burden: "never", visual_depletion: "often", orthostatic_unsteadiness: "often",
+    blood_deficiency_clues: ["none"], movement_response: "varies",
+  });
+  const { plan } = result(visual);
+  assert.equal(plan.reading.scene, "fatigue.eyes");
+  assert.deepEqual(plan.reading.materials, ["qi_deficiency", "blood_deficiency"]);
+  assert.doesNotMatch(plan.reading.text, /お腹|食後/);
+});
