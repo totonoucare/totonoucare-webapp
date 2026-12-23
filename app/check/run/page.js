@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import AppShell, { Module, ModuleHeader } from "@/components/layout/AppShell";
 import Button from "@/components/ui/Button";
 import SymptomPicker from "@/components/condition/SymptomPicker";
-import { getQuestions } from "@/lib/diagnosis/v2/questions";
+import { getQuestions, pruneCheckAnswers } from "@/lib/diagnosis/v2/questions";
 import { IconCheck } from "@/components/illust/icons/check";
 import { supabase } from "@/lib/supabaseClient";
 import { CHECK_SIGNUP_HREF, CHECK_DRAFT_KEY, clearCheckDraft } from "@/lib/checkRegistration";
@@ -16,7 +16,7 @@ import { setTemporaryResult } from "@/lib/guestExperienceClient";
 import { trackV126 } from "@/lib/experienceFunnelV126";
 import { trackFunnel } from "@/lib/funnelClient";
 
-function ProgressBar({ current, total }) {
+function ProgressBar({ current, total, choosingSymptoms }) {
   const safeTotal = Math.max(1, total || 1);
   const safeCurrent = Math.min(Math.max(current || 1, 1), safeTotal);
   const pct = Math.round((safeCurrent / safeTotal) * 100);
@@ -25,9 +25,9 @@ function ProgressBar({ current, total }) {
     <div className="px-2">
       <div className="mb-2 flex items-end justify-between">
         <div className="text-[12px] font-black uppercase tracking-widest text-slate-400">
-          Question <span className="text-[14px] text-slate-900">{safeCurrent}</span> / {safeTotal}
+          {choosingSymptoms ? "不調の選択" : <>Question <span className="text-[14px] text-slate-900">{safeCurrent}</span> / {safeTotal}</>}
         </div>
-        <div className="text-[12px] font-black text-slate-400">{pct}%</div>
+        <div className="text-[12px] font-black text-slate-400">{choosingSymptoms ? "回答に応じて、あと1問" : pct + "%"}</div>
       </div>
 
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 ring-1 ring-inset ring-black/5">
@@ -102,7 +102,7 @@ export default function CheckRunPage() {
         return;
       }
 
-      const saved = JSON.parse(raw);
+      const saved = pruneCheckAnswers(JSON.parse(raw));
       if (!saved || typeof saved !== "object") {
         setHydrated(true);
         return;
@@ -188,11 +188,7 @@ export default function CheckRunPage() {
         next[ansKey] = value;
       }
 
-      // 環境感受性が「ほとんどない」なら、環境トリガーは保存しない。
-      if (ansKey === "env_sensitivity" && value === "never") {
-        next.env_vectors = undefined;
-      }
-
+      next = pruneCheckAnswers(next);
       persist(next);
       return next;
     });
@@ -203,7 +199,7 @@ export default function CheckRunPage() {
   function pickRecentSymptoms(values) {
     if (submittingRef.current || createdResultRef.current) return;
     setAnswers((previous) => {
-      const next = { ...previous, recent_symptoms: values };
+      const next = pruneCheckAnswers({ ...previous, recent_symptoms: values });
       delete next.symptom_focus;
       persist(next);
       return next;
@@ -337,7 +333,7 @@ export default function CheckRunPage() {
     >
       <Module className="mb-8">
         <div className="space-y-6 px-5 pb-6 pt-6">
-          <ProgressBar current={step + 1} total={total} />
+          <ProgressBar current={step + 1} total={isGrouped ? Math.min(21, step + 2) : total} choosingSymptoms={isGrouped && step + 1 < 21} />
 
           {step === 0 ? (
             <div className="rounded-[22px] bg-[color-mix(in_srgb,var(--mint),white_68%)] px-5 py-4 text-[13px] font-bold leading-6 text-slate-650 ring-1 ring-[color-mix(in_srgb,var(--accent),white_78%)]">
@@ -346,6 +342,9 @@ export default function CheckRunPage() {
           ) : null}
 
           <div className="rounded-[32px] bg-white p-6 shadow-[0_12px_24px_-12px_rgba(0,0,0,0.05)] ring-1 ring-[var(--ring)]">
+            {q.block === "CONTEXT" && (
+              <p className="mb-2 text-xs font-bold text-[#286C59]">ケアを選ぶための最後の1問</p>
+            )}
             <div className="whitespace-pre-wrap text-[17px] font-black leading-[1.6] tracking-tight text-slate-900">
               {q.title}
             </div>
@@ -487,7 +486,7 @@ export default function CheckRunPage() {
             </div>
 
             <div className="mt-5 text-center text-[12px] font-extrabold text-slate-400">
-              迷ったときは、より普段に近い方を選んでください。
+              {q.block === "CONTEXT" ? "この回答で体質の点数は変わりません。" : "迷ったときは、より普段に近い方を選んでください。"}
             </div>
           </div>
         </div>

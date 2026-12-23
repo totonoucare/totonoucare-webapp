@@ -40,7 +40,8 @@ import { buildConstitutionPlan, planTargetScores } from "@/lib/diagnosis/v2/cons
 import { buildResultCareExample, buildResultPlanFood } from "@/lib/diagnosis/v2/resultCareExample";
 import ConstitutionPlan, { ConstitutionReview } from "@/components/diagnosis/ConstitutionPlan";
 import ResultCareExample from "@/components/diagnosis/ResultCareExample";
-import ConstitutionMaterialChart from "@/components/diagnosis/ConstitutionMaterialChart";
+import ConstitutionMaterialBars from "@/components/diagnosis/ConstitutionMaterialBars";
+import ConstitutionReading from "@/components/diagnosis/ConstitutionReading";
 import ConstitutionTypeOverview from "@/components/diagnosis/ConstitutionTypeOverview";
 import { observeResultSaveCtaScroll, resultCtaDismissed, dismissResultCta, shouldShowResultIntroCta } from "@/lib/resultSaveCta";
 import ConstitutionUpdateDialog from "@/components/diagnosis/ConstitutionUpdateDialog";
@@ -304,13 +305,14 @@ function ResultPage({ params }) {
   useEffect(() => { trackFunnel({ overview: "result_view", compat: "compat_view", care: "care_view" }[tab], tab); }, [tab]);
   const tabStartRef = useRef(null);
   const tabScrollPending = useRef(false);
-  const changeTab = (nextTab) => {
+  const changeTab = (nextTab, sectionId = null) => {
     if (nextTab === tab) return;
-    tabScrollPending.current = true;
+    tabScrollPending.current = sectionId || true;
     setTab(nextTab);
   };
   useEffect(() => {
     if (!tabScrollPending.current) return;
+    const sectionId = tabScrollPending.current;
     tabScrollPending.current = false;
     const frame = requestAnimationFrame(() => {
       const anchor = tabStartRef.current;
@@ -318,7 +320,10 @@ function ResultPage({ params }) {
       // Match the sticky tab strip offset; keep the new panel's first line visible.
       const strip = anchor.nextElementSibling;
       const offset = strip ? parseFloat(getComputedStyle(strip).top) || 60 : 60;
-      window.scrollTo({ top: Math.max(0, window.scrollY + anchor.getBoundingClientRect().top - offset), behavior: "instant" });
+      const section = typeof sectionId === "string" && document.getElementById(sectionId);
+      const top = section ? section.getBoundingClientRect().top - (strip?.offsetHeight || 0) - 12
+        : anchor.getBoundingClientRect().top;
+      window.scrollTo({ top: Math.max(0, window.scrollY + top - offset), behavior: "instant" });
     });
     return () => cancelAnimationFrame(frame);
   }, [tab]);
@@ -765,14 +770,13 @@ function ResultPage({ params }) {
                 {/* ★ 概要タブ：SoftPanelの入れ子を廃止し、フラットで広々とした構成へ */}
                 <div className="px-5 sm:px-6 pb-8 pt-6 space-y-8">
                   
-                  {/* セクション1：気血水 */}
+                  <ConstitutionReading reading={plan.reading} onCare={() => changeTab("care", "constitution-approach-title")} />
                   <div>
                     <div className="flex items-center gap-2.5 mb-4">
                       <IconMemo className="h-5 w-5 text-amber-600" />
                       <h3 className="text-[16px] font-black text-slate-900">気・血・水の6つの傾向</h3>
                     </div>
-                    <ConstitutionMaterialChart scores={computed.material_scores} highlighted={subLabels.map(item => item.code)}
-                      comparison={event?.previous_check ? { label: "前回", scores: event.previous_check.scores } : null} />
+                    <ConstitutionMaterialBars scores={computed.material_scores} previous={event?.previous_check?.scores} />
                     <ConstitutionReview previous={event?.previous_check} scores={computed.material_scores} />
                     {subLabels?.length ? (
                       <div className="space-y-3">
@@ -798,11 +802,11 @@ function ResultPage({ params }) {
                   </div>
 
                   {resultFinding ? (
-                    <section className="border-l-2 border-[#A9CDBF] pl-4" aria-labelledby="result-finding-title">
-                      <h3 id="result-finding-title" className="text-[16px] font-black leading-snug text-[#24564C]">{resultFinding.title}</h3>
+                    <details className="border-l-2 border-[#A9CDBF] pl-4" open={!plan.reading}>
+                      <summary className="cursor-pointer text-[16px] font-black leading-snug text-[#24564C]">{resultFinding.title}</summary>
                       <p className="mt-2 text-xs font-bold leading-6 text-[#567567]">{resultFinding.evidence}</p>
                       <p className="mt-2 text-sm leading-7 text-slate-700">{resultFinding.body}</p>
-                    </section>
+                    </details>
                   ) : null}
 
                   <div className="h-px w-full bg-slate-100" />

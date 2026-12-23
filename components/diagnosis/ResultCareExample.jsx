@@ -13,7 +13,7 @@ export default function ResultCareExample({ example, explanation = null }) {
         h(IconBody, { className: "h-6 w-6" }),
       ),
       h("div", { className: "min-w-0 flex-1" },
-        h("div", { className: "text-[11px] font-bold text-[#7B6588]" }, example.goal ? "目標に合わせたほぐすケア" : "体質全体に合うほぐすケア"),
+        h("div", { className: "text-[11px] font-bold text-[#7B6588]" }, example.selection_basis?.care_scene ? "この場面に合うほぐすケア" : example.goal ? "目標に合わせたほぐすケア" : "体質全体に合うほぐすケア"),
         h("h3", { className: "mt-0.5 text-[16px] font-black leading-6 text-slate-900" }, example.title),
       ),
     ),
