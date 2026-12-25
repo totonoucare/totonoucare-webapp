@@ -1,3 +1,4 @@
+import InsightPanel from "@/components/mimoru/InsightPanel";
 import { FIVE_FUNCTIONS } from "@/lib/diagnosis/v2/fiveFunctions";
 import { GuideBotAvatar } from "@/components/illust/home/HeroGuideBot";
 
@@ -39,17 +40,25 @@ function FunctionMap({ names }) {
   );
 }
 
-export default function ConstitutionReading({ reading, onCare, children }) {
-  if (!reading) return children;
-  const { names, materialLabels } = reading;
+export default function ConstitutionReading({ reading, finding, insight, context, onCare }) {
+  if (!reading && !finding && !insight?.available) return null;
+  const { names = [], materialLabels = [] } = reading || {};
+  const pending = insight?.available && insight.loading && !insight.data;
+  const title = reading?.title || (insight?.available ? "ミモルの見立て" : finding?.title);
+  const fallback = reading?.text || finding?.body;
   return (
     <section aria-labelledby="reading-title" className="space-y-4">
       <div className="rounded-[22px] bg-[#F4F9F6] p-4 ring-1 ring-[#DBEAE1]">
         <div className="flex items-center gap-2.5">
-          <GuideBotAvatar mood="insight" className="h-10 w-10 shrink-0" />
-          <h3 id="reading-title" className="text-base font-black leading-6 text-[#1B473F]">{reading.title}</h3>
+          <GuideBotAvatar mood={pending ? "thinking" : "insight"} className="h-10 w-10 shrink-0" />
+          <h3 id="reading-title" className="text-base font-black leading-6 text-[#1B473F]">{title}</h3>
         </div>
-        <p className="mt-3 text-sm leading-6 text-[#264D42]">{reading.text}</p>
+        <div className="mt-3 text-sm leading-6 text-[#264D42]">
+          {insight?.available ? (
+            <InsightPanel insight={insight} context={context} embedded
+              fallback={pending ? null : fallback} />
+          ) : <p>{fallback}</p>}
+        </div>
         {names.length > 0 && (
           <details className="group mt-3 border-t border-[#D7E7DE]">
             <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 pt-3 text-xs font-bold text-[#28594E] [&::-webkit-details-marker]:hidden">
@@ -77,8 +86,7 @@ export default function ConstitutionReading({ reading, onCare, children }) {
           </details>
         )}
       </div>
-      {children}
-      {reading.movement && <button type="button" onClick={onCare}
+      {reading?.movement && <button type="button" onClick={onCare}
         className="min-h-11 w-full rounded-2xl bg-[#E9F5F0] px-3 py-2 text-sm font-bold text-[#21634F]">
         この回答に合うケアを見る <span aria-hidden="true">→</span>
       </button>}

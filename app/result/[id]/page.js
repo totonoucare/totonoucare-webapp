@@ -744,7 +744,7 @@ function ResultPage({ params }) {
                 ) : null}
               </div>
 
-              <ConstitutionTypeOverview coreCode={computed?.core_code} notes={plan.typeNotes} />
+              <ConstitutionTypeOverview coreCode={computed?.core_code} axes={computed?.axes} />
 
             </div>
           </div>
@@ -770,21 +770,13 @@ function ResultPage({ params }) {
                 {/* ★ 概要タブ：SoftPanelの入れ子を廃止し、フラットで広々とした構成へ */}
                 <div className="px-5 sm:px-6 pb-8 pt-6 space-y-8">
                   
-                  <ConstitutionReading reading={plan.reading} onCare={() => changeTab("care", "constitution-approach-title")}>
-                    {resultInsight.available && (
-                      <details open={!plan.reading} className="text-sm text-[#28594E]">
-                        <summary className="cursor-pointer py-2 font-bold">ミモルの解説</summary>
-                        <InsightPanel insight={resultInsight} title={recentSymptoms ? "回答と体質のつながり" : `${symptomLabel}と体質の見立て`} context={insightQuestionContext} />
-                      </details>
-                    )}
-                    {resultFinding && (
-                      <details className="border-l-2 border-[#A9CDBF] pl-3" open={!plan.reading}>
-                        <summary className="cursor-pointer py-1 text-sm font-bold leading-6 text-[#24564C]">{resultFinding.title}</summary>
-                        <p className="mt-2 text-xs font-bold leading-6 text-[#567567]">{resultFinding.evidence}</p>
-                        <p className="mt-2 text-sm leading-7 text-slate-700">{resultFinding.body}</p>
-                      </details>
-                    )}
-                  </ConstitutionReading>
+                  <ConstitutionReading
+                    reading={plan.reading}
+                    finding={resultFinding}
+                    insight={resultInsight}
+                    context={insightQuestionContext}
+                    onCare={() => changeTab("care", "constitution-approach-title")}
+                  />
                   <div>
                     <div className="flex items-center gap-2.5 mb-4">
                       <IconMemo className="h-5 w-5 text-amber-600" />

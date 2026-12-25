@@ -86,7 +86,7 @@ export function useMimoruInsight(request, enabled = true) {
   };
 }
 
-export default function InsightPanel({ insight, part = "overview", title, context = null, children, statusOnly = false, fallback = null }) {
+export default function InsightPanel({ insight, part = "overview", title, context = null, children, statusOnly = false, fallback = null, embedded = false }) {
   const m = useMimoru();
   const ref = useRef(null);
   const noticeId = useId();
@@ -107,10 +107,10 @@ export default function InsightPanel({ insight, part = "overview", title, contex
   if (!insight?.available) return null;
   if (statusOnly && data && !(part === "forecast" && insight.forecastOnly)) return null;
   return <section ref={ref} className="text-left" data-mimoru-insight={part}>
-    {!statusOnly ? <div className="mb-2 flex min-w-0 items-center gap-2"><GuideBotAvatar mood={insight.loading ? "thinking" : "insight"} className="h-9 w-9 shrink-0" />
+    {!statusOnly && !embedded ? <div className="mb-2 flex min-w-0 items-center gap-2"><GuideBotAvatar mood={insight.loading ? "thinking" : "insight"} className="h-9 w-9 shrink-0" />
       <h3 className="min-w-0 text-[14px] font-black leading-6 text-[#24564C]">{title}</h3></div> : null}
     {fallback && !data ? <p className="whitespace-pre-wrap text-[14px] font-medium leading-7 text-slate-700">{fallback}</p> : null}
-    {insight.loading && !data ? <div role="status" className="mt-2 text-[12px] leading-6 text-slate-500">ミモルが解説を準備しています…</div>
+    {insight.loading && !data ? <div role="status" className="mt-2 text-[12px] leading-6 text-slate-500">{embedded ? "ミモルが回答を読み解いているよ…" : "ミモルが解説を準備しています…"}</div>
       : insight.code === "ai_consent_required" && part === "forecast" ? <div className="mt-2 text-[12px] leading-5 text-slate-600">
         <p id={noticeId}>{FORECAST_AI_NOTICE}</p>
         <button type="button" aria-describedby={noticeId} onClick={insight.acceptConsent}
@@ -124,7 +124,7 @@ export default function InsightPanel({ insight, part = "overview", title, contex
       : insight.error ? <div className="text-[12px] leading-6 text-slate-500" role="status">{insight.error}
         <button type="button" onClick={insight.retry} className="ml-2 min-h-10 font-bold text-[#2F816E] underline underline-offset-2">もう一度試す</button></div>
       : data ? <>
-        {text && !statusOnly ? <p className="whitespace-pre-wrap text-[14px] font-medium leading-7 text-slate-700">{text}</p> : null}
+        {text && !statusOnly ? <p className={embedded ? "whitespace-pre-line text-sm leading-7 text-[#264D42]" : "whitespace-pre-wrap text-[14px] font-medium leading-7 text-slate-700"}>{text}</p> : null}
         {children}
         {context ? <button type="button" onClick={() => m.openChat({ context, prompt: "この見立てについて、もう少し詳しく教えて。" })}
           className="mt-3 min-h-10 text-[12px] font-bold text-[#2F816E] underline underline-offset-4">この見立てについて質問する</button> : null}

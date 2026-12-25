@@ -164,3 +164,22 @@ test("fatigue with eye strain is distinct from an explicit digestive trigger", (
   assert.deepEqual(plan.reading.materials, ["qi_deficiency", "blood_deficiency"]);
   assert.doesNotMatch(plan.reading.text, /お腹|食後/);
 });
+
+test("reaction and reserve meters use signed axes and never invent a missing measurement", async () => {
+  const { typePositions } = await load("lib/diagnosis/v2/typeDisplay.js");
+  assert.deepEqual(typePositions(null), { reaction: null, reserve: null });
+  assert.deepEqual(typePositions({ reaction_score: 0, reserve_score: -1 }), { reaction: 50, reserve: 0 });
+  assert.deepEqual(typePositions({ reaction_score: -0.36, reserve_score: 0.28 }), { reaction: 32, reserve: 64 });
+  assert.deepEqual(typePositions({ yin_yang_score: -1, drive_score: 1 }), { reaction: 0, reserve: 100 });
+  assert.deepEqual(typePositions({ reaction_score: 1.5, reserve_score: NaN }), { reaction: 100, reserve: null });
+});
+
+test("fatigue, heaviness and meal answers lead to one shared reading without changing the movement", () => {
+  const { plan, care } = result(fixture(["fatigue_after_rest"], {
+    body_heaviness: "often", recovery_lag: "often", movement_response: "more_tired",
+  }));
+  assert.equal(plan.reading.title, "疲れやすさと体の重さのつながり");
+  assert.deepEqual(plan.reading.names, ["脾"]);
+  assert.deepEqual(plan.reading.materials, ["qi_deficiency", "fluid_damp"]);
+  assert.equal(care.id, "line-spleen-st-abdominal-breath");
+});
