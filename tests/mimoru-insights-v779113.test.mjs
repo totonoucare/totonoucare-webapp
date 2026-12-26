@@ -519,3 +519,32 @@ test('chat questions on tomorrow previews use their authoritative text target an
  assert.deepEqual(resolved.selected_care.explanation,explanation);
  await assert.rejects(resolver.resolveConsultContext({user,requested:{...request,item_key:'v3:eat:explanation_preview:forged'}}),e=>e.code==='care_context_changed');
 });
+
+test('illustrated reading keeps a single text overview and uses only the functions on the map',()=>{
+  const withFunctions=functions=>({...base,constitution:{...base.constitution,constitution_plan:{reading:{functions}}}});
+  const input=withFunctions(['脾']);
+  const overview={headline:'疲れと体の重さ',opening:'いつもの用事でも疲れやすいんだね。',
+    bridge:'その疲れと体の重さを、東洋医学では「脾」の働きから考えるよ。',closing:'食後の体の重さにも注目してみよう。'};
+  const result=model.validateInsight('constitution',{...payload,overview},input);
+  assert.deepEqual(model.insightSchema('constitution',input).properties.overview.required,Object.keys(overview));
+  assert.deepEqual(result.illustration,overview);
+  assert.equal(result.overview,[overview.opening,overview.bridge,overview.closing].join('\n\n'));
+  const pair=withFunctions(['肝','脾']);
+  for (const bridge of ['ここで「腎」が関わるよ。',overview.bridge]) {
+    const fixed=model.validateInsight('constitution',{...payload,overview:{...overview,bridge}},pair);
+    assert.match(fixed.illustration.bridge,/「肝」と「脾」/);
+    assert.doesNotMatch(fixed.overview,/腎/);
+  }
+  for (const key of Object.keys(overview)) {
+    assert.throws(()=>model.validateInsight('constitution',{...payload,overview:{...overview,[key]:' '}},input),/invalid_insight_text/);
+  }
+});
+
+test('plain overview remains valid for legacy clients and readings without a selected function',()=>{
+  const noMap={...base,constitution:{...base.constitution,constitution_plan:{reading:{functions:[]}}}};
+  for (const input of [base,noMap]) {
+    assert.equal(model.insightSchema('constitution',input).properties.overview.type,'string');
+    assert.equal(model.validateInsight('constitution',payload,input).overview,payload.overview);
+    assert.throws(()=>model.validateInsight('constitution',{...payload,overview:{}},input),/invalid_insight_text/);
+  }
+});

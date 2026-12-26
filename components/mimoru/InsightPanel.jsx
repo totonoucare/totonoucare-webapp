@@ -86,7 +86,7 @@ export function useMimoruInsight(request, enabled = true) {
   };
 }
 
-export default function InsightPanel({ insight, part = "overview", title, context = null, children, statusOnly = false, fallback = null, embedded = false }) {
+export default function InsightPanel({ insight, part = "overview", title, context = null, children, statusOnly = false, fallback = null, embedded = false, renderOverview = null }) {
   const m = useMimoru();
   const ref = useRef(null);
   const noticeId = useId();
@@ -124,7 +124,8 @@ export default function InsightPanel({ insight, part = "overview", title, contex
       : insight.error ? <div className="text-[12px] leading-6 text-slate-500" role="status">{insight.error}
         <button type="button" onClick={insight.retry} className="ml-2 min-h-10 font-bold text-[#2F816E] underline underline-offset-2">もう一度試す</button></div>
       : data ? <>
-        {text && !statusOnly ? <p className={embedded ? "whitespace-pre-line text-sm leading-7 text-[#264D42]" : "whitespace-pre-wrap text-[14px] font-medium leading-7 text-slate-700"}>{text}</p> : null}
+        {part === "overview" && renderOverview && !statusOnly ? renderOverview(data)
+          : text && !statusOnly ? <p className={embedded ? "whitespace-pre-line text-sm leading-7 text-[#264D42]" : "whitespace-pre-wrap text-[14px] font-medium leading-7 text-slate-700"}>{text}</p> : null}
         {children}
         {context ? <button type="button" onClick={() => m.openChat({ context, prompt: "この見立てについて、もう少し詳しく教えて。" })}
           className="mt-3 min-h-10 text-[12px] font-bold text-[#2F816E] underline underline-offset-4">この見立てについて質問する</button> : null}
