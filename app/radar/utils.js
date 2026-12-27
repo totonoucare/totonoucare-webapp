@@ -7,6 +7,7 @@ import { flattenRadarLocationPresets } from "@/lib/radar_v1/locationPresets";
 import { getLifestylePlan as getLifestylePlanFromRules } from "@/lib/radar_v1/careRules/lifestyleRules";
 import { buildTodayCarePlanCore } from "@/lib/radar_v1/careRules/todayCarePlan";
 import { buildTodayTsuboPoints } from "@/lib/radar_v1/careRules/todayTsuboRules";
+import { applyGuidedCare } from "@/lib/radar_v1/careRules/guidedCare";
 import { dailyCareInputs } from "@/lib/condition/dailyCareInputs";
 import { buildDailyCareTheme, enhanceDailyCarePlan } from "@/lib/radar_v1/careRules/dailyCareV2";
 import {
@@ -2307,7 +2308,7 @@ export function resolveDisplayedCarePlan({
     };
   }
 
-  return enhanceDailyCarePlan({
+  const plan = enhanceDailyCarePlan({
     completedCare,
     lifestyleScene,
     baseCarePlan,
@@ -2318,6 +2319,7 @@ export function resolveDisplayedCarePlan({
     symptomFocus: resolvedSymptomFocus,
     dailyInputs,
   });
+  return isTomorrow ? plan : applyGuidedCare(plan, checkIn, completedCare || []);
 }
 
 export const FLAT_PRESETS = flattenRadarLocationPresets();

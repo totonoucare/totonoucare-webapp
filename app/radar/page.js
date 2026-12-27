@@ -18,6 +18,7 @@ import ForecastHeaderControls from "@/components/forecast/ForecastHeaderControls
 import useForecastCareNavigation from "@/components/forecast/useForecastCareNavigation";
 import { getCareMovementImage } from "@/lib/radar_v1/careMovementImages";
 import DailyCheckInCard from "@/components/condition/DailyCheckInCard";
+import { GuidedPractice, PracticeFeedback } from "./GuidedPractice";
 import DailyCareIntro from "@/components/condition/DailyCareIntro";
 import { dailyCareInputs, getCareRecordLabels } from "@/lib/condition/dailyCareInputs";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -184,7 +185,7 @@ function CareActionButton({ checked, saving, disabled, onClick, compact = false,
           : "bg-white text-[#2F816E] ring-[#BFDCCF] hover:bg-[#F4FAF7]",
       ].join(" ")}
     >
-      <span className={[
+      <span aria-hidden="true" className={[
         "grid place-items-center rounded-full",
         compact ? "h-4 w-4 text-[12px]" : "h-5 w-5 text-[12px]",
         checked ? "bg-white/20" : "bg-[#EAF7F1]",
@@ -307,12 +308,11 @@ export default function RadarPage() {
   const [showCareExplanation, setShowCareExplanation] = useState(false);
 
   const [tab, setTab] = useState("forecast");
-  const [careTab, setCareTab] = useState("eat");
+  const [requestedCareTab, setCareTab] = useState(null);
   const [dateMode, setDateMode] = useState("today");
   const [selectedTargetDate, setSelectedTargetDate] = useState("");
   const [openingProfileDetail, setOpeningProfileDetail] = useState(false);
   const [selectedPoint, setSelectedPoint] = useState(null);
-  const [tsuboExtraOpen, setTsuboExtraOpen] = useState(false);
   const [foodDetailOpen, setFoodDetailOpen] = useState(false);
   const [activeDateReview, setActiveDateReview] = useState(null);
   const [careActions, setCareActions] = useState([]);
@@ -913,7 +913,6 @@ export default function RadarPage() {
     if (!data?.check_in) throw new Error("記録の保存を確認できませんでした。");
     setCheckInState(current => current?.key === checkInKey ? { ...current, checkIn: data.check_in } : current);
     setSelectedPoint(null);
-    setTsuboExtraOpen(false);
     setFoodDetailOpen(false);
     if (!checkIn) trackJourney("care_category_view", { category: careTab });
     window.requestAnimationFrame(careNavigation.jumpToCare);
@@ -1056,12 +1055,11 @@ export default function RadarPage() {
   const foodActionCards = safeArray(food.action_cards);
   const mealCard = foodActionCards.find(card => card?.key === "choice");
   const primaryFoodCards = foodActionCards.filter((card) => card?.primary || card?.prominent);
-  const visiblePrimaryFoodCards = mealCard
-    ? [mealCard, ...primaryFoodCards.filter(card => card !== mealCard)]
-    : primaryFoodCards.length ? primaryFoodCards : foodActionCards.slice(0, 1);
+  const visiblePrimaryFoodCards = (mealCard ? [mealCard] : primaryFoodCards.length ? primaryFoodCards : foodActionCards).slice(0, 1);
   const secondaryFoodCards = foodActionCards.filter((card) => !visiblePrimaryFoodCards.includes(card));
   const hasFoodActionCards = foodActionCards.length > 0;
   const lineCare = tsuboSet?.line_care || null;
+  const careTab = requestedCareTab || (lineCare?.practice ? "loosen" : "eat");
   const mealRecordLabels = getCareRecordLabels(checkIn, {
     symptom: safeArray(mealCard?.proposal?.selection_basis?.evidence).find(entry => entry.source === "symptom" && entry.score > 0)?.key,
     policies: safeArray(mealCard?.proposal?.care_policies),
@@ -1199,6 +1197,25 @@ export default function RadarPage() {
     }
   }
 
+  async function saveFelt(row, felt) {
+    if (careActionSavingKey || !row?.id) return;
+    setCareActionSavingKey("felt");
+    setCareActionError("");
+    try {
+      const json = await authedFetch("/api/radar/care-actions", {
+        method: "PATCH",
+        body: JSON.stringify({ target_date: activeTargetDate, id: String(row.id), felt }),
+      });
+      const saved = json?.data?.action;
+      if (!saved) throw new Error("体感を保存できませんでした。");
+      setCareActions(rows => rows.map(item => item.id === saved.id ? saved : item));
+    } catch (err) {
+      setCareActionError(err?.message || "体感を保存できませんでした。");
+    } finally {
+      setCareActionSavingKey("");
+    }
+  }
+
   function careExplanationFor(item) {
     return item ? dailyInsight.data?.item_reasons?.find(row => row.item_key === item.item_key) || null : null;
   }
@@ -1292,6 +1309,10 @@ export default function RadarPage() {
     dateSelectionDisabled={locating || savingPreset} />;
 
   const lineCareItem = careItemsByKind.get("tsubo_line_care")?.[0];
+  const savedLineRow = lineCareItem && safeArray(careActions).find(item =>
+    item.target_date === activeTargetDate && item.source_mode === "today" &&
+    (item.canonical_key || item.item_key) === (lineCareItem.canonical_key || lineCareItem.item_key));
+  const PointAlternatives = lineCare ? "details" : "div";
   const pointCareItems = careItemsByKind.get("tsubo_point") || [];
   const carePolicyDetails = (
     <details className={["rounded-[18px] bg-white text-slate-700 ring-1", careTone.ring].join(" ")}>
@@ -1642,6 +1663,10 @@ export default function RadarPage() {
             ].join(" ")}
           >
             <DailyCareIntro
+              careMessage={careReady ? (careTab === "loosen" && lineCare?.practice?.intro)
+                || dailyInsight.data?.care_invitation
+                || (careTab === "eat" ? "今日の一品を選んだよ。使えそうな食材がひとつあれば、いつものごはんに取り入れてみてね。"
+                  : "今日はどんな感じかな？ 動く前と後で、体の感覚を比べてみよう。") : null}
               signal={forecast.signal}
               yesterdayCheckIn={readyCheckIn?.yesterdayCheckIn}
               careReady={careReady}
@@ -1684,172 +1709,142 @@ export default function RadarPage() {
                     <h3 className="mt-2 text-[20px] font-black leading-7 tracking-tight text-slate-900">
                       {lineCare.title || "体質ラインを軽くゆるめる"}
                     </h3>
-                    {movementRecordLabels.length ? <p className="mt-1.5 text-[12px] font-bold leading-5 text-[#674F76]">
+                    {!lineCare.practice && movementRecordLabels.length ? <p className="mt-1.5 text-[12px] font-bold leading-5 text-[#674F76]">
                       選定に使った記録　{movementRecordLabels.join("・")}
                     </p> : null}
-                    <div className="mt-2 text-[14px] font-extrabold leading-6 text-slate-700">
-                      {lineCare.label || lineCare.action}
-                    </div>
-                    <img {...getCareMovementImage(lineCare.id)} alt={`${lineCare.title}の動作図。${lineCare.label || lineCare.action}`} className="mt-3 h-auto w-full rounded-[18px]" loading="lazy" />
+                    {lineCare.practice ? <GuidedPractice line={lineCare} /> : <>
+                      <div className="mt-2 text-[14px] font-extrabold leading-6 text-slate-700">
+                        {lineCare.label || lineCare.action}
+                      </div>
+                      <img {...getCareMovementImage(lineCare.id)} alt={`${lineCare.title}の動作図。${lineCare.label || lineCare.action}`} className="mt-3 h-auto w-full rounded-[18px]" loading="lazy" />
+                    </>}
                     <p className="mt-2 text-[12px] leading-6 text-slate-500">{lineCare.guidance_note}</p>
                     <div className="mt-3 flex justify-end">
                       {actionButtonFor(lineCareItem, { compact: true })}
                     </div>
+                    {selectedIsToday && <PracticeFeedback row={savedLineRow} busy={Boolean(careActionSavingKey)} onChange={saveFelt} />}
                     {careCommentFor(lineCareItem, { reason: lineCare.selection_reason || lineCare.reason })}
                   </div>
                 ) : null}
 
-                {tsuboSet.continuity_note ? (
-                  <p className="rounded-2xl bg-[#F6EFF8] p-3 text-[13px] font-bold leading-6 text-[#7B6588]">{tsuboSet.continuity_note}</p>
-                ) : null}
-                {primaryTsubo ? (
-                  <div
-                    className="relative overflow-hidden rounded-[24px] bg-[#F6EFF8] p-4 ring-1 ring-white/70 shadow-[inset_0_2px_8px_rgba(123,101,136,0.06),inset_0_-18px_28px_rgba(255,255,255,0.35)] cursor-pointer transition-all hover:bg-[#FBF8FC]"
-                    onClick={() => setSelectedPoint(primaryTsubo)}
-                  >
-                    <div className="mb-3 inline-flex rounded-full bg-white px-3 py-1 text-[12px] font-black text-[#7B6588] ring-1 ring-[#E2D6E7] shadow-[0_10px_20px_-16px_rgba(123,101,136,0.30)]">
-                      {lineCare ? "ツボなら" : "まずはこれ"}
-                    </div>
-
-                    <div className="flex items-center gap-3">
+                {tsuboPoints.length > 0 || !lineCare ? (
+                  <PointAlternatives key={lineCare?.id || "primary"} className="space-y-3">
+                    {lineCare && <summary className="min-h-11 cursor-pointer rounded-2xl bg-white px-4 py-3 text-sm font-bold text-[#674877] ring-1 ring-[#E2D6E7]">ツボだけ試すなら</summary>}
+                    {tsuboSet.continuity_note ? (
+                      <p className="rounded-2xl bg-[#F6EFF8] p-3 text-[13px] font-bold leading-6 text-[#7B6588]">{tsuboSet.continuity_note}</p>
+                    ) : null}
+                    {primaryTsubo ? (
                       <div
-                        className="grid h-14 w-14 shrink-0 place-items-center rounded-[18px] bg-white text-[#7B6588] shadow-sm ring-1 ring-[#E2D6E7]"
-                        title={getTsuboRegionIconLabel(primaryTsubo)}
-                        aria-label={getTsuboRegionIconLabel(primaryTsubo)}
+                        className="relative overflow-hidden rounded-[24px] bg-[#F6EFF8] p-4 ring-1 ring-white/70 shadow-[inset_0_2px_8px_rgba(123,101,136,0.06),inset_0_-18px_28px_rgba(255,255,255,0.35)] cursor-pointer transition-all hover:bg-[#FBF8FC]"
+                        onClick={() => setSelectedPoint(primaryTsubo)}
                       >
-                        <TsuboRegionIcon point={primaryTsubo} className="h-[52px] w-[52px]" />
-                      </div>
-
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <div className="truncate text-[22px] font-black tracking-tight text-slate-900">
-                            {primaryTsubo.name_ja || primaryTsubo.code}
-                          </div>
-                          {getPointReading(primaryTsubo) ? (
-                            <div className="shrink-0 text-[12px] font-black tracking-wider text-slate-400">
-                              {getPointReading(primaryTsubo)}
-                            </div>
-                          ) : null}
+                        <div className="mb-3 inline-flex rounded-full bg-white px-3 py-1 text-[12px] font-black text-[#7B6588] ring-1 ring-[#E2D6E7] shadow-[0_10px_20px_-16px_rgba(123,101,136,0.30)]">
+                          {lineCare ? "ツボなら" : "まずはこれ"}
                         </div>
-                        {!lineCare && movementRecordLabels.length ? (
-                          <p className="mt-1.5 text-[12px] font-bold leading-5 text-[#674F76]">
-                            選定に使った記録　{movementRecordLabels.join("・")}
-                          </p>
-                        ) : null}
-                      </div>
 
-                      <svg viewBox="0 0 24 24" fill="none" className="h-7 w-7 shrink-0 text-slate-300" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M9 18l6-6-6-6" />
-                      </svg>
-                    </div>
-
-                    <div className="mt-3 flex justify-end">
-                      {actionButtonFor(pointCareItems[0], { stopPropagation: true })}
-                    </div>
-
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <span className="rounded-full bg-white/80 px-3 py-1 text-[12px] font-black text-slate-500 ring-1 ring-[#E8DFEB]">
-                        {getTsuboRoleLabel(primaryTsubo, 0)}
-                      </span>
-                      <span className="rounded-full bg-white/80 px-3 py-1 text-[12px] font-black text-slate-500 ring-1 ring-[#E8DFEB]">
-                        タップでほぐし方
-                      </span>
-                    </div>
-                    {careCommentFor(pointCareItems[0], { reason: pointCareItems[0]?.detail || getPointRoleSummary(primaryTsubo) })}
-                  </div>
-                ) : (
-                  <div className="rounded-[22px] bg-[#F6EFF8] px-5 py-5 text-[14px] font-bold leading-6 text-slate-600 ring-1 ring-inset ring-[#E2D6E7]">
-                    体質データに合わせたツボを準備しています。
-                  </div>
-                )}
-
-                {carePolicyDetails}
-
-                {carePlan?.night_note ? (
-                  <div className="rounded-[18px] bg-white px-4 py-3 text-[14px] font-extrabold leading-6 text-slate-600 ring-1 ring-[#E8DFEB] shadow-sm">
-                    <span className="mr-2 text-[#7B6588]">ひとこと</span>
-                    {carePlan.night_note}
-                  </div>
-                ) : null}
-
-                {extraTsuboPoints.length > 0 ? (
-                  <div>
-                    <button
-                      type="button"
-                      onClick={() => setTsuboExtraOpen((v) => !v)}
-                      className="flex w-full items-center justify-between rounded-[18px] bg-white px-4 py-3 ring-1 ring-[#E2D6E7] text-left shadow-sm transition-all hover:bg-[#F6EFF8]"
-                    >
-                      <div>
-                        <div className="text-[12px] font-black uppercase tracking-widest text-slate-400">
-                          ほかの候補
-                        </div>
-                        <div className="mt-1 text-[13px] font-black tracking-tight text-slate-900">
-                          あと{extraTsuboPoints.length}点を見る
-                        </div>
-                      </div>
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        className={[
-                          "h-7 w-7 text-slate-400 transition-transform",
-                          tsuboExtraOpen ? "rotate-180" : "",
-                        ].join(" ")}
-                        stroke="currentColor"
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <path d="M6 9l6 6 6-6" />
-                      </svg>
-                    </button>
-
-                    {tsuboExtraOpen ? (
-                      <div className="mt-3 space-y-2">
-                        {extraTsuboPoints.map((p, i) => (
+                        <div className="flex items-center gap-3">
                           <div
-                            key={`${p.code}-${i + 1}`}
-                            className="relative rounded-[20px] bg-[#F6EFF8] p-4 ring-1 ring-inset ring-[#E2D6E7] transition-all hover:bg-white cursor-pointer"
-                            onClick={() => setSelectedPoint(p)}
+                            className="grid h-14 w-14 shrink-0 place-items-center rounded-[18px] bg-white text-[#7B6588] shadow-sm ring-1 ring-[#E2D6E7]"
+                            title={getTsuboRegionIconLabel(primaryTsubo)}
+                            aria-label={getTsuboRegionIconLabel(primaryTsubo)}
                           >
-                            <div className="flex items-center gap-3">
-                              <div
-                                className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-white text-[#7B6588] shadow-sm ring-1 ring-[#E2D6E7]"
-                                title={getTsuboRegionIconLabel(p)}
-                                aria-label={getTsuboRegionIconLabel(p)}
-                              >
-                                <TsuboRegionIcon point={p} className="h-10 w-10" />
-                              </div>
-
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-2">
-                                  <div className="truncate text-[16px] font-black tracking-tight text-slate-900">
-                                    {p.name_ja || p.code}
-                                  </div>
-                                  {getPointReading(p) ? (
-                                    <div className="shrink-0 text-[12px] font-black tracking-wider text-slate-400">
-                                      {getPointReading(p)}
-                                    </div>
-                                  ) : null}
-                                </div>
-                                <div className="mt-1 text-[12px] font-black text-[#7B6588]/75">
-                                  {getTsuboRoleLabel(p, i + 1)}
-                                </div>
-                              </div>
-                              <svg viewBox="0 0 24 24" fill="none" className="h-6 w-6 shrink-0 text-slate-300" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                                <path d="M9 18l6-6-6-6" />
-                              </svg>
-                            </div>
-
-                            <div className="mt-3 flex justify-end">
-                              {actionButtonFor(pointCareItems[i + 1], { compact: true, stopPropagation: true })}
-                            </div>
-                            {careCommentFor(pointCareItems[i + 1], { reason: pointCareItems[i + 1]?.detail || getPointRoleSummary(p) })}
+                            <TsuboRegionIcon point={primaryTsubo} className="h-[52px] w-[52px]" />
                           </div>
-                        ))}
+
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2">
+                              <div className="truncate text-[22px] font-black tracking-tight text-slate-900">
+                                {primaryTsubo.name_ja || primaryTsubo.code}
+                              </div>
+                              {getPointReading(primaryTsubo) ? (
+                                <div className="shrink-0 text-[12px] font-black tracking-wider text-slate-400">
+                                  {getPointReading(primaryTsubo)}
+                                </div>
+                              ) : null}
+                            </div>
+                            {!lineCare && movementRecordLabels.length ? (
+                              <p className="mt-1.5 text-[12px] font-bold leading-5 text-[#674F76]">
+                                選定に使った記録　{movementRecordLabels.join("・")}
+                              </p>
+                            ) : null}
+                          </div>
+
+                          <svg viewBox="0 0 24 24" fill="none" className="h-7 w-7 shrink-0 text-slate-300" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M9 18l6-6-6-6" />
+                          </svg>
+                        </div>
+
+                        <div className="mt-3 flex justify-end">
+                          {actionButtonFor(pointCareItems[0], { stopPropagation: true })}
+                        </div>
+
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <span className="rounded-full bg-white/80 px-3 py-1 text-[12px] font-black text-slate-500 ring-1 ring-[#E8DFEB]">
+                            {getTsuboRoleLabel(primaryTsubo, 0)}
+                          </span>
+                          <span className="rounded-full bg-white/80 px-3 py-1 text-[12px] font-black text-slate-500 ring-1 ring-[#E8DFEB]">
+                            タップでほぐし方
+                          </span>
+                        </div>
+                        {careCommentFor(pointCareItems[0], { reason: pointCareItems[0]?.detail || getPointRoleSummary(primaryTsubo) })}
+                      </div>
+                    ) : (
+                      <div className="rounded-[22px] bg-[#F6EFF8] px-5 py-5 text-[14px] font-bold leading-6 text-slate-600 ring-1 ring-inset ring-[#E2D6E7]">
+                        今日はツボの提案をお休みします。
+                      </div>
+                    )}
+
+                    {!lineCare?.practice && carePlan?.night_note ? (
+                      <div className="rounded-[18px] bg-white px-4 py-3 text-[14px] font-extrabold leading-6 text-slate-600 ring-1 ring-[#E8DFEB] shadow-sm">
+                        <span className="mr-2 text-[#7B6588]">ひとこと</span>
+                        {carePlan.night_note}
                       </div>
                     ) : null}
-                  </div>
+
+                    {extraTsuboPoints.map((p, i) => (
+                      <div
+                        key={`${p.code}-${i + 1}`}
+                        className="relative rounded-[20px] bg-[#F6EFF8] p-4 ring-1 ring-inset ring-[#E2D6E7] transition-all hover:bg-white cursor-pointer"
+                        onClick={() => setSelectedPoint(p)}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div
+                            className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-white text-[#7B6588] shadow-sm ring-1 ring-[#E2D6E7]"
+                            title={getTsuboRegionIconLabel(p)}
+                            aria-label={getTsuboRegionIconLabel(p)}
+                          >
+                            <TsuboRegionIcon point={p} className="h-10 w-10" />
+                          </div>
+
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2">
+                              <div className="truncate text-[16px] font-black tracking-tight text-slate-900">
+                                {p.name_ja || p.code}
+                              </div>
+                              {getPointReading(p) ? (
+                                <div className="shrink-0 text-[12px] font-black tracking-wider text-slate-400">
+                                  {getPointReading(p)}
+                                </div>
+                              ) : null}
+                            </div>
+                            <div className="mt-1 text-[12px] font-black text-[#7B6588]/75">
+                              {getTsuboRoleLabel(p, i + 1)}
+                            </div>
+                          </div>
+                          <svg viewBox="0 0 24 24" fill="none" className="h-6 w-6 shrink-0 text-slate-300" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M9 18l6-6-6-6" />
+                          </svg>
+                        </div>
+
+                        <div className="mt-3 flex justify-end">
+                          {actionButtonFor(pointCareItems[i + 1], { compact: true, stopPropagation: true })}
+                        </div>
+                        {careCommentFor(pointCareItems[i + 1], { reason: pointCareItems[i + 1]?.detail || getPointRoleSummary(p) })}
+                      </div>
+                    ))}
+                  </PointAlternatives>
                 ) : null}
+                {!lineCare?.practice && carePolicyDetails}
                 {selectedIsToday ? <PurchasedCareItemsPanel items={purchasedCareItemsByCategory.point} renderActionButton={actionButtonFor} /> : null}
                 {pointToolQueryRows(pointToolContext(tsuboPoints)).length > 0 && tsuboPoints.length > 0 ? <CareSetNaviBridge
                   label="ツボケアに使える道具を見る"
@@ -1994,6 +1989,7 @@ export default function RadarPage() {
                     <div className="mt-4">
                       <button
                         type="button"
+                        aria-expanded={foodDetailOpen}
                         onClick={() => setFoodDetailOpen((v) => !v)}
                         className="flex w-full items-center justify-between rounded-[18px] bg-white px-4 py-3 ring-1 ring-[#EED8B4] text-left shadow-sm"
                       >

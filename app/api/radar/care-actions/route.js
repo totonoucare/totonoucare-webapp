@@ -125,7 +125,7 @@ function cleanSnapshot(value, fallback) {
       rule_id: compact(meta.rule_id, 80) || null,
       meridian_code: ["lung_li", "heart_si", "kidney_bl", "liver_gb", "spleen_st", "pc_sj"].includes(meta.meridian_code) ? meta.meridian_code : null,
       line_group_id: compact(meta.line_group_id, 80) || null,
-      selection_source: ["check", "daily", "combined"].includes(meta.selection_source) ? meta.selection_source : null,
+      selection_source: ["check", "daily", "combined", "guided_care"].includes(meta.selection_source) ? meta.selection_source : null,
       selection_reason: compact(meta.selection_reason, 240) || null,
       care_policy: cleanCarePolicy(meta.care_policy),
       care_method: cleanCareMethod(meta.care_method),
@@ -159,7 +159,7 @@ function cleanSnapshot(value, fallback) {
         constitution: meta.selection_basis.constitution === true,
         policy_key: CARE_POLICY_VALUES.has(meta.selection_basis.policy_key) ? meta.selection_basis.policy_key : null,
         policy_rank: [1, 2, 3].includes(meta.selection_basis.policy_rank) ? meta.selection_basis.policy_rank : null,
-        relevance_source: ["direct_concern", "constitution_path", "context"].includes(meta.selection_basis.relevance_source) ? meta.selection_basis.relevance_source : null,
+        relevance_source: ["direct_concern", "constitution_path", "context", "guided_care"].includes(meta.selection_basis.relevance_source) ? meta.selection_basis.relevance_source : null,
         supporting_pattern: PATTERNS.has(meta.selection_basis.supporting_pattern) ? meta.selection_basis.supporting_pattern : null,
         ...(Array.isArray(meta.selection_basis.supporting_patterns) ? { supporting_patterns: cleanPatterns(meta.selection_basis.supporting_patterns) } : {}),
         ...(Array.isArray(meta.selection_basis.policy_evidence) ? { policy_evidence: meta.selection_basis.policy_evidence.slice(0, 3)
@@ -447,6 +447,7 @@ export async function PATCH(req) {
     const body = await req.json().catch(() => ({}));
     const targetDate = normalizeDate(body?.target_date);
     const id = typeof body?.id === "string" ? body.id : "";
+    if (body && Object.hasOwn(body, "felt")) return updateFeeling(user, body);
     const symptomTiming = body?.symptom_timing;
     if (!targetDate || !id || !ACTION_SYMPTOM_TIMINGS.includes(symptomTiming) || !withinEditWindow(targetDate)) {
       return NextResponse.json({ error: "timing invalid" }, { status: 400 });
@@ -524,5 +525,35 @@ export async function DELETE(req) {
   } catch (error) {
     console.error("/api/radar/care-actions DELETE error:", error);
     return NextResponse.json({ error: error?.message || String(error) }, { status: 500 });
+  }
+}
+
+// Only annotate an existing action. Preserve the original time and review
+// aggregates, including when a user corrects or clears their response.
+async function updateFeeling(user, body) {
+  try {
+    const date = normalizeDate(body?.target_date);
+    if (!date || !allowedCardTargetDate(date, "today") || ![null, "better", "same", "worse"].includes(body?.felt)
+        || typeof body?.id !== "string" || !body.id) {
+      return NextResponse.json({ error: "今日のケアと体感を確認してください。" }, { status: 400 });
+    }
+    const { rows } = await loadRawActions(user.id, date);
+    const row = rows.find(r => String(r.id) === body.id && r.source_mode === "today" && r.domain === "loosen"
+      && r.kind === "tsubo_line_care" && r.checked_at);
+    const conflict = () => NextResponse.json({ error: "ケアの記録が変わりました。画面を更新してください。" }, { status: 409 });
+    if (!row) return conflict();
+    const meta = { ...row.item_snapshot?.meta };
+    if (body.felt === null) delete meta.felt;
+    else meta.felt = body.felt;
+    const update = supabaseServer.from("radar_care_actions")
+      .update({ item_snapshot: { ...row.item_snapshot, meta }, updated_at: new Date().toISOString() })
+      .eq("user_id", user.id).eq("target_date", date).eq("id", row.id);
+    const guarded = row.updated_at ? update.eq("updated_at", row.updated_at) : update.is("updated_at", null);
+    const saved = await guarded.select(SELECT).maybeSingle();
+    if (saved.error) throw saved.error;
+    if (!saved.data) return conflict();
+    return NextResponse.json({ data: { action: normalizeCareAction(saved.data) } });
+  } catch {
+    return NextResponse.json({ error: "体感を保存できませんでした。" }, { status: 500 });
   }
 }

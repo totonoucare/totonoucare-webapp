@@ -7,7 +7,7 @@ const tones = {
   2: "from-[#F1DFD1] via-[#F7EADF] to-[#FCF6F0]",
 };
 
-export default function DailyCareIntro({ signal, yesterdayCheckIn, careReady }) {
+export default function DailyCareIntro({ signal, yesterdayCheckIn, careReady, careMessage }) {
   const { message } = buildCheckInGreeting({ yesterdayCheckIn, careReady });
   const tone = tones[signal] || tones[0];
 
@@ -24,7 +24,7 @@ export default function DailyCareIntro({ signal, yesterdayCheckIn, careReady }) 
           <span className="text-[11px] font-bold leading-none text-[#315D50]">ミモル</span>
         </div>
         <div className="relative rounded-[19px] bg-white/95 px-3.5 py-3 text-[#29483D] shadow-[0_5px_18px_-10px_rgba(36,86,76,0.4)] before:absolute before:-left-1.5 before:top-1/2 before:h-3 before:w-3 before:-translate-y-1/2 before:rotate-45 before:bg-white">
-          <p data-mimoru-check-in className="text-[14px] font-bold leading-relaxed">{message}</p>
+          <p data-mimoru-check-in className="text-[14px] font-bold leading-relaxed">{careMessage || message}</p>
         </div>
       </div>
     </header>
