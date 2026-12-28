@@ -1,12 +1,18 @@
-// Schematic landmarks viewed from the front (leg) or the palm (wrist).
+// Schematic landmarks on the front of the leg, back of the hand or inner wrist.
 function Landmark({ practice }) {
   const leg = practice.point === "ST36";
-  const [x, y] = leg ? [55, 84] : practice.point === "HT7" ? [82, 83] : [70, 121];
+  const hand = practice.point === "LI4";
+  const [x, y] = hand ? [53, 88] : leg ? [55, 84] : practice.point === "HT7" ? [82, 83] : [70, 121];
   return (
     <svg viewBox="0 0 216 160" role="img" aria-label={practice.name + "の位置の目安。" + practice.locate}
       className="mx-auto block w-full max-w-[252px]">
       <g fill="#FCE4D5" stroke="#986F62" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round">
-        {leg ? <>
+        {hand ? <>
+          <path d="M57 151 L56 129 Q51 115 37 101 L13 75 C8 68 15 61 22 66 L43 81 Q49 84 48 72 L46 21 C46 12 57 12 58 21 L61 58 L62 11 C62 2 74 2 74 11 L75 58 L78 18 C79 10 90 11 90 20 L89 64 L95 37 C97 30 107 32 106 40 L101 95 Q100 111 93 129 L95 151"/>
+          <path d="M49 26 V21 Q52 17 55 21 L56 26 Z M65 16 V11 Q68 7 71 11 V16 Z M80 24 L81 19 Q84 15 87 19 L86 24 Z M97 43 L98 39 Q101 35 103 39 L102 44 Z" fill="#FFF6ED" strokeWidth="1"/>
+          <path d="M55 66 L65 113 M70 66 L75 113 M84 69 L83 113 M96 77 L90 112 M24 79 L28 75" fill="none" stroke="#C69683"/>
+          <path d="M41 46 Q29 44 17 50 M21 42 L16 50 L25 53" fill="none" strokeWidth="2.8" stroke="#795488"/>
+        </> : leg ? <>
           <path d="M47 5 C48 26 36 31 41 53 C37 83 46 98 53 149 L83 149 Q87 112 95 86 C99 59 89 57 93 38 L90 5" />
           <path d="M49 33 Q65 25 82 34 C86 45 78 57 66 57 C54 57 47 46 49 33Z" fill="#FFF3E8"/>
           <path d="M64 63 Q69 96 68 141 M57 64 Q54 63 51 60" fill="none" stroke="#BD927E" />
@@ -24,7 +30,7 @@ function Landmark({ practice }) {
       <g textAnchor="middle" fill="#684778">
         <text x="166" y="59" fontSize="12">{practice.reading}</text>
         <text x="166" y="79" fontSize="18" fontWeight="bold">{practice.name}</text>
-        <text x="166" y="107" fontSize="12">{leg ? "右脚の正面" : "手のひら側"}</text>
+        <text x="166" y="107" fontSize="12">{leg ? "右脚の正面" : hand ? "右手の甲" : "手のひら側"}</text>
       </g>
     </svg>
   );
@@ -35,6 +41,7 @@ export function GuidedPractice({ line }) {
   return (
     <div className="mt-3 space-y-3 text-sm leading-6 text-[#493E52]" data-guided-practice={p.point}>
       <p className="font-bold text-[#704881]">{p.pace}　・　触れる程度</p>
+      {p.precaution && <p className="text-xs leading-5">{p.precaution}</p>}
       <div className="rounded-2xl bg-white px-3 pb-3 pt-1">
         <Landmark practice={p} />
         <p className="text-[13px] leading-5">{p.locate}</p>
