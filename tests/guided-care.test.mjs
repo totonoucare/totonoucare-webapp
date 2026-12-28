@@ -41,7 +41,7 @@ test("sleep, tension, fatigue and fallback checks use today's actual answers", (
   assert.equal(applyGuidedCare(plan,null),plan);
   assert.equal(select({mode:"tomorrow"}),plan.night_tsubo_set);
   assert.equal(select({}, {symptoms:["none"]}), plan.night_tsubo_set);
-  assert.equal(select({}, {symptoms:["headache_heavy"]}), plan.night_tsubo_set);
+  assert.equal(select({}, {symptoms:["headache_heavy"]}).line_care.practice.point, "TE5");
 });
 
 function selectToday(symptoms, { moods = ["steady"], severity = "mild", history = [], sub_labels = [] } = {}) {
@@ -65,8 +65,8 @@ test("tight headache matches LI4 with a light touch, hand movement and a distinc
 });
 
 test("all recorded concerns contribute even if the main concern has no guided exercise", () => {
-  for (const key of ["headache_heavy", "headache_pulsing", "dizziness_spinning", "swelling_evening",
-    "neck_stabbing", "back_stabbing", "digestion_pain", "fatigue_with_activity"]) {
+  for (const key of ["headache_pulsing", "dizziness_spinning", "swelling_evening",
+    "neck_stabbing", "back_stabbing", "digestion_pain", "swelling_morning"]) {
     for (const severity of ["mild", "moderate", "strong"]) {
       const sleep = selectToday([key, "sleep_unrefreshed"], {severity}).line_care;
       assert.equal(sleep.practice.point, "HT7", key);
@@ -77,7 +77,7 @@ test("all recorded concerns contribute even if the main concern has no guided ex
       assert.match(digestion.practice.intro, /胃経/);
     }
   }
-  const tense = selectToday(["headache_heavy"], {moods:["anxious"]}).line_care;
+  const tense = selectToday(["headache_pulsing"], {moods:["anxious"]}).line_care;
   assert.equal(tense.practice.point, "PC6");
   assert.equal(tense.selection_basis.symptom, "mood");
 });
@@ -94,7 +94,7 @@ test("headache and unrefreshing sleep can each win, with matching feedback and n
   assert.equal(alt.id, "guided-HT7");
   assert.equal(alt.selection_basis.symptom, "sleep");
   assert.equal(selectToday(symptoms,{history:[good]}).line_care.practice.betterDays,1);
-  assert.equal(selectToday(symptoms,{history:[bad,entry("worse","HT7")]}).line_care.id,"existing");
+  assert.equal(selectToday(symptoms,{history:[bad,entry("worse","HT7"),entry("worse","TE5"),entry("worse","PC7")]}).line_care.id,"existing");
   const point = entry("worse","LI4");
   point.item_snapshot.meta = {point_code:"LI4", felt:"worse"};
   assert.equal(selectToday(symptoms,{history:[point]}).line_care.id, "guided-HT7");
@@ -109,13 +109,61 @@ test("previous seven days only, distinct positive dates, matching complaint, neg
   const result = select({}, {}, [good,good,entry("better","ST36","2026-12-21")]);
   assert.equal(result.line_care.practice.betterDays,2);
   const excluded = select({}, {}, [good,bad]);
-  assert.equal(excluded.line_care.id,"existing");
+  assert.equal(excluded.line_care.id,"guided-SP3");
+  assert.equal(select({}, {}, [bad,entry("worse","SP3")]).line_care.id,"existing");
   assert.deepEqual(excluded.points,[{code:"PC6"}]);
   const alt = entry("better","PC6");
   alt.item_snapshot.meta.selection_basis.symptom = "mood";
   assert.equal(select({}, {moods:["anxious"]}, [alt]).line_care.practice.point,"PC6");
   alt.item_snapshot.meta.selection_basis.symptom = "sleep";
   assert.equal(select({}, {moods:["anxious"]}, [alt]).line_care.practice.point,"ST36");
+});
+
+test("each illustrated practice is reachable, recordable and carries its own rationale", async () => {
+  const view = await readFile(new URL("../app/radar/GuidedPractice.jsx",import.meta.url),"utf8");
+  const cases = {
+    LI4:"headache_tight", TE5:"headache_heavy", LI10:"neck_tight", SI3:"back_tight",
+    BL57:"back_heavy", LR3:"mood_irritation", SP3:"digestion_bloating", ST36:"digestion_postmeal",
+    PC6:"mood_anxiety", PC7:"sleep_onset", PC8:"mood_restless", HT7:"sleep_light",
+  };
+  const keys = new Set();
+  for (const [code, symptom] of Object.entries(cases)) {
+    const set = selectToday([symptom]);
+    const line = set.line_care;
+    assert.equal(line.id, "guided-" + code);
+    assert.equal(line.selection_basis.symptom, dailyCareInputs({symptoms:[symptom], moods:[]}).movement);
+    assert.ok(view.includes(code + ":"));
+    assert.equal(line.practice.steps.length, 3);
+    for (const part of [line.practice.before, ...line.practice.steps]) assert.ok(line.action.includes(part));
+    assert.ok(line.practice.check && line.practice.locate && line.reason.includes(line.practice.name));
+    assert.equal(set.points.some(point => point.code === code), false);
+    const item = buildDisplayedCareItems({tsuboSet:set,tsuboPoints:set.points,sourceMode:"today"}).find(i=>i.kind==="tsubo_line_care");
+    assert.equal(item.meta.rule_id, line.id);
+    keys.add(normalizeCareAction({...item, item_snapshot:item}).canonical_key);
+  }
+  assert.equal(keys.size, Object.keys(cases).length);
+});
+
+test("previous attempts rotate in order, never randomize on refresh and keep helpful practices", () => {
+  const pick = history => selectToday(["neck_tight"], {history}).line_care.id;
+  const first = entry("same","LI10","2026-12-25");
+  const second = entry(undefined,"SI3","2026-12-26");
+  const third = entry("same","TE5","2026-12-27");
+  assert.equal(pick([entry("same","LI10",date)]), "guided-LI10");
+  assert.equal(pick([first]), "guided-SI3");
+  assert.equal(pick([first,second]), "guided-TE5");
+  assert.equal(pick([third,first,second]), "guided-LI10");
+  assert.equal(pick([second,first,third]), "guided-LI10");
+  third.item_snapshot.meta.felt = "better";
+  third.item_snapshot.meta.selection_basis.symptom = "neck_shoulder";
+  assert.equal(pick([third]), "guided-TE5");
+  assert.equal(pick([third,entry("worse","TE5")]), "guided-LI10");
+  assert.equal(selectToday(["none"],{moods:["irritated"]}).line_care.id,"guided-LR3");
+  assert.equal(selectToday(["none"],{moods:["restless"]}).line_care.id,"guided-PC8");
+  assert.equal(selectToday(["fatigue_eases_with_movement"]).line_care.id,"guided-BL57");
+  assert.equal(selectToday(["back_heavy","swelling_evening"]).line_care.id,"guided-SI3");
+  assert.equal(selectToday(["fatigue_with_activity"],{history:[entry("same")]}).line_care.id,"guided-BL57");
+  assert.equal(selectToday(["digestion_loose_stool"]).line_care.id,"guided-SP3");
 });
 
 test("feeling PATCH requires own completed action, preserves timing, supports reset and conflicts", async () => {
